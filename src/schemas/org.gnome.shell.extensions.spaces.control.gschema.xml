@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.control" path="/org/gnome/shell/extensions/spaces/control/">
+    <key name="focus" type="b">
+      <default>true</default>
+      <summary>Focus mode in quick settings</summary>
+    </key>
+    <key name="battery" type="b">
+      <default>true</default>
+      <summary>Time left, power draw and health in quick settings</summary>
+    </key>
+    <key name="media" type="b">
+      <default>true</default>
+      <summary>Player controls in quick settings</summary>
+    </key>
+    <key name="osd" type="b">
+      <default>true</default>
+      <summary>Volume, brightness and other on-screen displays in the look of Spaces</summary>
+    </key>
+    <key name="grouping" type="b">
+      <default>true</default>
+      <summary>Group notifications by app</summary>
+    </key>
+    <key name="history" type="b">
+      <default>false</default>
+      <summary>Remember dismissed notifications until the session ends (memory only)</summary>
+    </key>
+    <key name="devices" type="b">
+      <default>true</default>
+      <summary>Switch to the next sound device with a middle click or a shortcut</summary>
+    </key>
+
+    <key name="focus-active" type="b">
+      <default>false</default>
+      <summary>Focus mode is on (kept here so it survives a lock, logout or crash)</summary>
+    </key>
+    <key name="focus-until" type="x">
+      <default>0</default>
+      <summary>When focus mode ends, in milliseconds since 1970; 0 for never</summary>
+    </key>
+    <key name="focus-saved" type="s">
+      <default>''</default>
+      <summary>Do Not Disturb before focus mode: banners-on or banners-off</summary>
+    </key>
+    <key name="focus-length" type="s">
+      <default>'manual'</default>
+      <summary>Length used when the focus toggle is pressed: manual, 25min, 1h or morning</summary>
+    </key>
+    <key name="focus-dim" type="b">
+      <default>true</default>
+      <summary>Dim windows that are not in use while focus mode is on</summary>
+    </key>
+
+    <key name="next-output" type="as">
+      <default><![CDATA[['<Control><Super>o']]]></default>
+      <summary>Next sound output</summary>
+    </key>
+    <key name="next-input" type="as">
+      <default><![CDATA[['<Control><Super>i']]]></default>
+      <summary>Next sound input</summary>
+    </key>
+  </schema>
+</schemalist>
