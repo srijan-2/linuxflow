@@ -23,7 +23,7 @@ export class Previews {
             accessible_role: Atk.Role.POPUP_MENU,
         });
         parent.add_child(this.box);
-        theme.backdrop(this.box);
+        this.backdrop = theme.backdrop(this.box);
         this.box.connect('notify::hover', () => changed());
         this.box.connect('key-press-event', (_, event) => this._onKey(event));
         this._shut = {

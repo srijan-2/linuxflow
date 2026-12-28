@@ -91,7 +91,10 @@ export class Dock {
             source, title: `Spaces Dock waits for ${names(rivals)}`,
             body: 'Open this to switch it off. It comes back when you turn Spaces Dock off.',
         });
-        notification.addAction(`Switch off ${names(rivals)}`, () => switchOff(this._settings, rivals));
+        notification.addAction(`Switch off ${names(rivals)}`, () => {
+            this._note = null; // GNOME clears it away itself, after this
+            switchOff(this._settings, rivals);
+        });
         source.addNotification(notification);
     }
 }
