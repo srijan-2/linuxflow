@@ -155,6 +155,7 @@ class Handle {
             if (event.get_button() !== Clutter.BUTTON_PRIMARY)
                 return Clutter.EVENT_PROPAGATE;
             const [x, y] = event.get_coords();
+            this._held = true; // the pointer leaves before the next line is done
             this._held = window.begin_grab_op(this._upright ? Meta.GrabOp.RESIZING_E : Meta.GrabOp.RESIZING_S, event.get_device(),
                 event.get_event_sequence(), event.get_time(), new Graphene.Point({x, y}));
             return Clutter.EVENT_STOP;
@@ -172,7 +173,7 @@ class Handle {
 
     release() {
         this._held = false;
-        this._hover(this.actor.has_pointer());
+        this._hover(this.actor.has_pointer);
     }
 
     _hover(on) {
