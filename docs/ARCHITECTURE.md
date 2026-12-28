@@ -88,4 +88,6 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/flow/appOverview.js` | `Shell.WindowPreviewLayout`, `BackgroundManager` | GNOME's own layout maths |
 | `modules/flow/search.js` | `Main.overview.searchController.addProvider` | in-process search provider |
 | `modules/glass.js` | overrides of `BoxPointer.open`, `SwitcherPopup.show`, `OsdWindowManager.show`; `_switcherList`, `_osdWindows`, `_hbox`, `messageTray._bannerBin` | these surfaces come and go, and each needs its backdrop when it opens |
+| `modules/depth.js` | `BackgroundManager.prototype._createBackgroundActor` override; `layoutManager._backgroundGroup`, `WorkspaceGroup.workspace`, `metaWorkspace`, `_thumbnailsBox._thumbnails` with `_viewport` and `_contents`, `dateMenu._clock`, `customJS_ding` | to find every wallpaper GNOME draws and know whose it is; clock changes; desktop icons are not windows |
+| `modules/depth/parallax.js` | `Shell.GLSLEffect.get_pipeline().set_layer_texture` | hands the depth map to the shader |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |

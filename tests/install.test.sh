@@ -34,7 +34,9 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
 
+    mkdir -p "$XDG_CACHE_HOME/spaces/depth" "$XDG_DATA_HOME/spaces/profiles"
     "$ROOT/uninstall.sh" >/dev/null
+    test ! -e "$XDG_CACHE_HOME/spaces/depth" && test -d "$XDG_DATA_HOME/spaces/profiles" && echo "ok   caches removed, profiles kept"
     test ! -e "$ext" && test ! -e "$lock" && echo "ok   extension removed"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4

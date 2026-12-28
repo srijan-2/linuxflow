@@ -14,8 +14,10 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Foundation: modules, theme, harness | main | done |
 | Profiles (K) | main | merged |
 | Glass (E), Flow (A11-A18) | main | merged |
-| Motion, Depth, Dock, Command, Control | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
-| Tiling, Widgets, Lock, Monitors | | pending |
+| Depth desktop part (D1-D5) | main | merged |
+| Motion, Dock, Command, Control, Tiling, Monitors | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
+| Lock (D6-D10): packaging and lifecycle test only | main | implementing |
+| Widgets | | pending, waits for Control's media code |
 | Reviews: security, performance, visual, regression | | pending |
 | Installer for two extensions, README, package | | pending |
 
@@ -42,6 +44,18 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | A16 pinned windows | verified | `modules/flow.js` `shelf.js` | nested `flow-switch.js` | |
 | A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile | needs "Keep empty workspaces"; lock only simulated |
 | A18 recent-use order (off) | verified | `modules/flow/recent.js` | nested | |
+
+### D · Depth and Lock
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| D1 foreground and depth map | verified | `modules/depth/helper/` | offline and nested with the real model, 4-6 s and up to 650 MB for a picture; setup once with a real download | the user runs `setup.sh`; needs Python 3.12 |
+| D2 parallax | verified | `modules/depth.js` `depth/parallax.js` | nested; pointer 0.2 ms median, 0.7 ms 95 % a frame | "Zoom" pictures only; smoothness by eye open |
+| D3 slow camera (off) | verified | same | nested; stops when covered, on battery, in the overview | video left out, see DEPTH.md |
+| D4 light of the day (off) | verified | `depth/maths.js` `prepare.js` | nested with simulated clock and resume | real suspend open |
+| D5 wallpaper per workspace | verified | `modules/depth.js` | nested, one and two monitors; GNOME's setting unchanged | Glass's accent follows GNOME's wallpaper |
+| D6-D9 lock screen | pending | `lock/` | | |
+| D10 lock security | partial | `lock/extension.js` | nested `tests/lock.js`: runs only while locked, GNOME's prompt and focus | everything with content still to come; real lock open |
 
 ### E · Glass
 
