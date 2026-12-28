@@ -12,7 +12,9 @@ const mix = (top, a, under) => top.map((v, i) => v * a + under[i] * (1 - a));
 check('black on white is 21:1', Math.round(contrast([0, 0, 0], [255, 255, 255])) === 21);
 for (const dark of [true, false]) {
     for (const highContrast of [true, false]) {
-        const all = accents.map(accent => tokens({dark, highContrast, accent}));
+        // the least opaque surface that can be set, with and without blur
+        const all = accents.flatMap(accent => [true, false].flatMap(blur => [0.5, 0.8, 1].map(opacity =>
+            tokens({dark, highContrast, accent, opacity, blur}))));
         const label = `${dark ? 'dark' : 'light'}${highContrast ? ', high contrast' : ''}`;
         check(`${label}: text is readable over the worst wallpaper`, all.every(t => contrast(t.ink, t.worst) >= 4.5));
         check(`${label}: soft text too`, all.every(t =>
