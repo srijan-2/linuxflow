@@ -1,0 +1,31 @@
+#!/bin/sh
+# install.sh then uninstall.sh (no Shell running = the recovery path), in a throwaway HOME and D-Bus.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir -m 700 "$T/run"
+env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" \
+  XDG_CACHE_HOME="$T/cache" XDG_RUNTIME_DIR="$T/run" ROOT="$root" GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 \
+  dbus-run-session -- sh -euc '
+    ext=$XDG_DATA_HOME/gnome-shell/extensions/spaces@antimatter-labs
+    gsettings set org.gnome.mutter dynamic-workspaces true   # as on Ubuntu; not the default in this bare session
+    gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
+    "$ROOT/install.sh" >/dev/null
+    for f in metadata.json extension.js ownership.js restore.js prefs.js model.js workspaces.js indicator.js shelf.js layout.js session.js report.js LICENSE stylesheet.css schemas/gschemas.compiled; do
+      test -f "$ext/$f" || { echo "FAIL missing $f"; exit 1; }
+    done
+    echo "ok   installed files"
+    test -s "$XDG_DATA_HOME/spaces/pre-install.dconf" && echo "ok   settings backup"
+
+    # what an enabled extension leaves behind
+    gjs -m "$ROOT/tests/enabled-state.js" "$ext"
+    test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
+    test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
+
+    "$ROOT/uninstall.sh" >/dev/null
+    test ! -e "$ext" && echo "ok   extension removed"
+    test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
+    test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
+    echo "ok   settings restored without a running Shell"
+    "$ROOT/uninstall.sh" >/dev/null && echo "ok   uninstall twice"
+  '

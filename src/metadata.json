@@ -1,0 +1,8 @@
+{
+  "uuid": "spaces@antimatter-labs",
+  "name": "Spaces",
+  "description": "Named, persistent workspaces for GNOME Shell",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.spaces",
+  "version-name": "0.1.0"
+}
