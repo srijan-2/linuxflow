@@ -3,8 +3,10 @@
 
 import {Flow} from './flow.js';
 import {Glass} from './glass.js';
+import {Monitors} from './monitors.js';
 
 export const MODULES = {
     glass: Glass,
     flow: Flow,
+    monitors: Monitors,
 };

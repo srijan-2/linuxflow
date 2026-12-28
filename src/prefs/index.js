@@ -4,8 +4,10 @@
 
 import {flow} from './flow.js';
 import * as Glass from './glass.js';
+import {monitors} from './monitors.js';
 
 export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
     flow,
+    monitors,
 };

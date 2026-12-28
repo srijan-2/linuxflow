@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.monitors" path="/org/gnome/shell/extensions/spaces/monitors/">
+    <key name="snapshot" type="s">
+      <default>''</default>
+      <summary>GNOME's workspaces-only-on-primary before Spaces changed it: true, false or unset; empty while it is untouched</summary>
+    </key>
+    <key name="state" type="s">
+      <default>''</default>
+      <summary>Which workspace each monitor shows and where the windows belong, kept while the screen is locked (JSON)</summary>
+    </key>
+  </schema>
+</schemalist>
