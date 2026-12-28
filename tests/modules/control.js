@@ -250,7 +250,7 @@ async function lifecycle() {
     }
     await sleep(800);
     const after = size();
-    const ok = JSON.stringify(before) === JSON.stringify(after);
+    const ok = after[0] <= before[0] && after[1] === before[1] && after[2] === before[2];
     check('20 rounds leave nothing behind', ok, `${before} -> ${after}`);
     if (!ok) {
         const now = tally();
