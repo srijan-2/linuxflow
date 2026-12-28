@@ -8,7 +8,8 @@ src/                          spaces@antimatter-labs   (session mode: user only)
 ├── extension.js              enable/disable, wires the core together
 ├── ownership.js restore.js   the only code that changes GNOME's own workspace settings; also the recovery path
 ├── workspaces.js model.js    workspace identity, names, order
-├── session.js layout.js      saving and restoring layouts and profiles
+├── session.js                saves and restores profiles; placing.js: windows, screens, workspaces
+├── store.js layout.js        profile files (shared with the preferences process), format, validation, matching
 ├── shelf.js indicator.js report.js
 ├── modules.js                turns modules on and off, isolates failures, crash guard
 ├── modules/index.js          registry: name -> class
@@ -63,7 +64,10 @@ screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
 
 - **Theme** (`ui/theme.js`): writes and loads a stylesheet generated from `ui/tokens.js`. Follows light/dark, high
   contrast, accent and opacity. Modules use the `sp-*` classes and listen to `changed` only if they draw by hand.
-- **Session** (`session.js`): `profiles()`, `save(id)`, `restore(id)`, `stop()`, `running`, `entries`.
+- **Session** (`session.js`): `profiles()` (cheap, for menus), `current`, `save(id?, name?)`, `restore(id?)`, `retry()`,
+  `stop()`, `running`, `entries`, `watch(changed)`, `rename`, `duplicate`, `remove`, `setLogin`, `exportTo`, `importFrom`.
+  `addPart(name, {save(windows), restore(data, windows)})` / `removePart(name)` keep a module's own data in every
+  profile; `windows` are in the same order both times, null for one that could not be restored.
 - **Workspaces** (`workspaces.js`): `count`, `activeIndex`, `name(i)`, `id(i)`, `workspace(i)`, `create()`, `remove(i)`,
   `move(a, b)`, `rename(ws, name)`. Workspace ids survive renames, reorders and logins; store ids, not positions.
 
