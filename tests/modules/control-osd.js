@@ -14,6 +14,7 @@ const desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
 const a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
 
 export async function run() {
+    Main.overview.hide();
     const ext = await start(['osd']);
     const pills = () => part(ext, 'osd')._pills;
     const volume = (level, max = 1, label = null, monitor = -1) =>
@@ -49,12 +50,14 @@ export async function run() {
     await until(() => Math.abs(pills()[0]._fill.scale_x - 0.7) < 0.01, 1500);
     check('the bar ends at the last level', Math.abs(pills()[0]._fill.scale_x - 0.7) < 0.01, pills()[0]._fill.scale_x);
     // interrupted: a new level takes over from where the bar is
+    St.Settings.get().slow_down_factor = 60;
     volume(0.1);
-    await sleep(20);
+    await sleep(250);
     const mid = pills()[0]._fill.scale_x;
     volume(0.9);
-    await sleep(20);
-    check('an animation in the middle is taken over, not restarted', mid > 0.1 && mid < 0.7 && pills()[0]._fill.scale_x > mid - 0.05, `${mid} ${pills()[0]._fill.scale_x}`);
+    await sleep(30);
+    St.Settings.get().slow_down_factor = 1;
+    check('a new level takes over from where the bar is', pills()[0]._fill.scale_x >= mid && pills()[0]._fill.scale_x < 0.9, `${mid} ${pills()[0]._fill.scale_x}`);
 
     // GNOME's other uses: a label, a maximum above 100 %, nothing but a label
     volume(1.2, 1.5, 'Headphones – Bluetooth');

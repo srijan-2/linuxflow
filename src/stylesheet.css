@@ -13,7 +13,7 @@
 .sp-control-osd-label { max-width: 24em; }
 .sp-chip.sp-control-track { height: 0.5em; min-width: 12em; padding: 0; border-radius: 0.25em; }
 .sp-control-fill { border-radius: 0.25em; }
-.sp-control-mark { width: 2px; height: 0.5em; }
+.sp-separator.sp-control-mark { width: 2px; height: 0.5em; }
 .sp-control-lume { width: 12px; height: 3px; margin-top: 1px; }
 .sp-control-media { spacing: 8px; padding: 8px; }
 .sp-control-media-row { spacing: 8px; }

@@ -9,7 +9,6 @@ import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
-import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -20,12 +19,14 @@ const STAY = 1500; // ms on screen after the last change, as in GNOME
 const Pill = GObject.registerClass(
 class Pill extends St.Widget {
     constructor(monitor, theme) {
-        super({layout_manager: new Clutter.BinLayout(), visible: false, reactive: false});
+        super({
+            layout_manager: new Clutter.BinLayout(), visible: false, reactive: false,
+            x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.END,
+        });
         this.add_constraint(new Layout.MonitorConstraint({index: monitor, work_area: true}));
 
         this._box = new St.BoxLayout({
-            style_class: 'sp-surface-raised sp-control-osd', x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.END, accessible_role: Atk.Role.NOTIFICATION,
+            style_class: 'sp-surface-raised sp-control-osd', accessible_role: Atk.Role.NOTIFICATION,
         });
         this._icon = new St.Icon({style_class: 'sp-text sp-control-osd-icon', y_align: Clutter.ActorAlign.CENTER});
         this._label = new St.Label({style_class: 'sp-text sp-control-osd-label', visible: false});
@@ -142,23 +143,25 @@ export class Osd {
         this._pills = [];
         this._monitorsChanged();
         Main.layoutManager.connectObject('monitors-changed', () => this._monitorsChanged(), this);
-        this._inject = new InjectionManager();
-        this._inject.overrideMethod(manager, 'hideAll', () => () => this._pills.forEach(p => p.cancel()));
-        this._inject.overrideMethod(manager, 'show', () => (monitor, icon, label, level, maxLevel) => {
+        // own properties of the instance, removed again with delete: the prototype's methods may belong to another
+        // module (Glass patches them) that must be free to put its own back whenever it likes
+        manager.hideAll = () => this._pills.forEach(p => p.cancel());
+        manager.show = (monitor, icon, label, level, maxLevel) => {
             this._pills.forEach((pill, i) => {
                 if (monitor === -1 || i === monitor)
                     pill.present(icon, label, level, maxLevel);
                 else
                     pill.cancel();
             });
-        });
+        };
     }
 
     disable() {
-        this._inject?.clear();
+        delete Main.osdWindowManager.show;
+        delete Main.osdWindowManager.hideAll;
         Main.layoutManager.disconnectObject(this);
         this._pills?.forEach(p => p?.destroy());
-        this._pills = this._inject = null;
+        this._pills = null;
     }
 
     _monitorsChanged() {

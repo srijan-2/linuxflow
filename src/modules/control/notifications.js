@@ -76,6 +76,7 @@ class GroupHeader extends MessageList.Message {
     update(count, open) {
         this.expanded = open;
         this.title = `${count} notifications`;
+        this.body = open ? 'All shown' : `${count - 1} older hidden`;
         this._header.expandButton.rotation_angle_z = open ? 180 : 0;
         this._header.expandButton.accessible_name = open ? 'Show only the newest' : 'Show all';
         this.accessible_name = `${this._source.title ?? 'Unknown app'}, ${count} notifications, ${open ? 'all shown' : 'newest shown'}`;
@@ -110,7 +111,8 @@ export class Grouping {
         if (this._later)
             global.compositor.get_laters().remove(this._later);
         this._timer = this._later = 0;
-        this._headers?.forEach(header => header.destroy());
+        // the row, not the message: a message that is destroyed first destroys its row, which destroys it again
+        this._headers?.forEach(header => header.get_parent().destroy());
         this._section?._list.get_children().forEach(item => (item.visible = true));
         this._section = this._headers = this._open = this._inject = null;
     }
@@ -149,7 +151,7 @@ export class Grouping {
             if (!wanted.has(source)) {
                 this._headers.delete(source);
                 this._open.delete(source);
-                header.destroy();
+                header.get_parent().destroy();
             }
         }
 
@@ -216,7 +218,7 @@ class HistorySection extends MessageList.MessageListSection {
     }
 
     refresh() {
-        this._list.destroy_all_children();
+        this._list.get_children().forEach(item => item.destroy());
         for (const entry of this._memory.entries) {
             const source = new MessageList.Source();
             source.set({title: entry.app ?? '', icon: entry.appIcon});

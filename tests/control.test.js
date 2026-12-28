@@ -22,7 +22,7 @@ check('morning over the end of a month', new Date(focusEnd('morning', new Date(2
 check('durations', duration(30) === '1 min' && duration(2700) === '45 min' && duration(9000) === '2 h 30 min' && duration(7200) === '2 h');
 const base = {state: 2, timeToEmpty: 9000, timeToFull: 0, energyRate: 9.5, energyFull: 50, energyFullDesign: 60};
 check('discharging', same(batteryText(base), {title: '2 h 30 min left', subtitle: '9.5 W out · Health 83 %'}), JSON.stringify(batteryText(base)));
-check('charging', batteryText({...base, state: 1, timeToFull: 3600}).title === '1 h until full');
+check('charging', batteryText({...base, state: 1, timeToFull: 3600}).title === '1 h to full');
 check('charging with no estimate yet', batteryText({...base, state: 1}).title === 'Charging');
 check('no estimate yet', batteryText({...base, timeToEmpty: 0}).title === 'Calculating time left…');
 check('full has no power', same(batteryText({...base, state: 4}), {title: 'Fully charged', subtitle: 'Health 83 %'}));

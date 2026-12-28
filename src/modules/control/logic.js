@@ -30,7 +30,7 @@ const CHARGING = 1, DISCHARGING = 2, EMPTY = 3, FULL = 4, WAITING_TO_CHARGE = 5,
 export function batteryText({state, timeToEmpty, timeToFull, energyRate, energyFull, energyFullDesign}) {
     let title = 'Calculating time left…';
     if (state === CHARGING && timeToFull > 0)
-        title = `${duration(timeToFull)} until full`;
+        title = `${duration(timeToFull)} to full`;
     else if (state === CHARGING)
         title = 'Charging';
     else if (state === DISCHARGING && timeToEmpty > 0)

@@ -13,6 +13,10 @@ export function install(items, span = 1) {
 }
 
 export function uninstall(indicator) {
-    indicator?.quickSettingsItems.forEach(item => item.destroy());
+    // a toggle's menu lives in the panel's overlay, not inside the toggle
+    indicator?.quickSettingsItems.forEach(item => {
+        item.menu?.destroy();
+        item.destroy();
+    });
     indicator?.destroy();
 }
