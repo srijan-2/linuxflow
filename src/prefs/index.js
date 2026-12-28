@@ -2,5 +2,8 @@
 // One entry per optional module: {title, subtitle, fill(page, settings, window)}.
 // fill() adds Adw.PreferencesGroups to the module's own page; leave it out if there is nothing to set.
 
+import {flow} from './flow.js';
+
 export const PAGES = {
+    flow,
 };
