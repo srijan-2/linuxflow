@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.glass" path="/org/gnome/shell/extensions/spaces/glass/">
+    <key name="surfaces" type="b">
+      <default>true</default>
+      <summary>Restyle GNOME's own menus, messages, dialogs and switchers</summary>
+    </key>
+    <key name="blur" type="b">
+      <default>true</default>
+      <summary>Blur what is behind surfaces</summary>
+    </key>
+    <key name="adaptive-panel" type="b">
+      <default>true</default>
+      <summary>Clear panel until a window reaches it</summary>
+    </key>
+    <key name="wallpaper-accent" type="b">
+      <default>true</default>
+      <summary>Accent colour from the wallpaper, unless one is chosen</summary>
+    </key>
+  </schema>
+</schemalist>
