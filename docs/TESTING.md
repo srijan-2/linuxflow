@@ -44,6 +44,13 @@ The headless frame clock is not tied to a display: the next frame starts as soon
 `frameTimes()` measures the **cost** of a frame, not smoothness. Under 8 ms leaves half of a 60 Hz frame free. Real
 smoothness needs eyes on the real screen.
 
+## Things that surprise in the harness
+
+- A new virtual mouse's first press never reaches a client: move and click somewhere harmless first.
+- A key binding works a moment after it is added; wait 200 ms.
+- Wayland windows have no class and no parent at `window-created`; both are there at `shown`.
+- The headless clock runs through animations too fast for `film()`'s defaults when they are short: use `{slow: 60, ms: 100}`.
+
 ## Every module test covers
 
 1. Works with a real client and virtual input; keyboard-only use.

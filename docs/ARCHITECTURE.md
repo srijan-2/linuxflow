@@ -77,4 +77,8 @@ screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
 |---|---|---|
 | `shelf.js` | `ThumbnailsBox` methods, `_thumbnails`, `_porthole`, `_indicator`, `_maxThumbnailScale` | GNOME has no API for the workspace strip |
 | `extension.js` | `Shell.App.open_new_window` override | one-window apps |
+| `modules/flow/edge.js` `recent.js` | `Main.wm._workspaceAnimation.movingWindow`, `.gestureActive` | the dragged window stays under the pointer; no reordering during a swipe |
+| `modules/flow/assign.js` | `WindowMenu.prototype._buildMenu` override | adds one item to the window menu |
+| `modules/flow/appOverview.js` | `Shell.WindowPreviewLayout`, `BackgroundManager` | GNOME's own layout maths |
+| `modules/flow/search.js` | `Main.overview.searchController.addProvider` | in-process search provider |
 | `ui/theme.js` | style class `workspace-thumbnail-indicator` | GNOME 46 has no accent colour setting |

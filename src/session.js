@@ -41,6 +41,7 @@ export class Session {
         this.running = false;
         this.name = ''; // of the profile being restored
         this.parked = null; // {windows, workspace (name)} moved out of the way by the last restore
+        this.homeOf = workspace => workspace; // the lasting workspace behind a temporary one; see modules/flow/fullscreen.js
     }
 
     destroy() {
@@ -138,12 +139,15 @@ export class Session {
 
         const ws = this._workspaces;
         const screens = this._screens.list();
-        const windows = open.map(({window, app}) => describe(window, app, screens));
+        const lasting = allWorkspaces().filter(workspace => this.homeOf(workspace) === workspace);
+        const windows = open.map(({window, app}) => ({
+            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace())),
+        }));
         this._store.write(id, {
             version: 2,
             name: cleanName(name ?? '') || before?.name || 'My layout',
             savedAt: new Date().toISOString(),
-            workspaces: Array.from({length: ws.count}, (_, i) => ({id: ws.id(i), name: ws.name(i)})),
+            workspaces: lasting.map(workspace => ({id: ws.id(workspace.index()), name: ws.name(workspace.index())})),
             windows,
             // parts that are off right now keep what they had
             extras: {...before?.extras, ...this._saveParts(open.map(w => w.window))},
@@ -343,7 +347,7 @@ export class Session {
 
     // A window that is where it belongs is not touched, so restoring again changes nothing.
     _place(item, tries = 2) {
-        const {window, saved, workspace, entry} = item;
+        const {window, saved, entry} = item;
         const again = left => this._after(VERIFY, () => {
             this._place(item, left);
             this._finishIfDone();
@@ -360,6 +364,8 @@ export class Session {
             return;
         }
         const place = findPlace(saved, this._screens.list());
+        // a fullscreen window on its temporary workspace is where it belongs
+        const workspace = this.homeOf(window.get_workspace()) === item.workspace ? window.get_workspace() : item.workspace;
         const gone = !allWorkspaces().includes(workspace);
         const off = gone ? ['workspace'] : differences(window, saved, workspace, place);
         if (off.length && !gone && tries) {

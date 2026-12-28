@@ -22,3 +22,10 @@
 .sp-control-title { max-width: 14em; }
 .sp-button.sp-control-button { padding: 8px; border-radius: 99px; }
 .sp-control-button-icon { icon-size: 16px; }
+.sp-flow-toast { padding: 12px 16px; spacing: 12px; }
+.sp-flow-edge-name { padding: 8px 12px; }
+.sp-flow-header { padding: 12px 24px; spacing: 12px; }
+.sp-flow-card { padding: 8px; }
+.sp-flow-caption { spacing: 4px; padding-top: 8px; }
+.sp-flow-where { spacing: 8px; }
+.sp-flow-here { width: 16px; height: 3px; }

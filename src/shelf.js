@@ -334,10 +334,14 @@ export class Shelf {
             // per window: GNOME's minimize signal is skipped for windows on other workspaces
             for (const window of windows) {
                 window.disconnectObject(card.badge);
-                window.connectObject('notify::minimized', () => this.update(), card.badge);
+                window.connectObject(
+                    'notify::minimized', () => this.update(),
+                    'notify::on-all-workspaces', () => this.update(), card.badge);
             }
             const minimized = windows
                 .filter(w => w.minimized && !w.skip_taskbar && !w.is_on_all_workspaces());
+            const pinned = windows
+                .some(w => w.is_on_all_workspaces() && !w.is_always_on_all_workspaces() && !w.skip_taskbar);
 
             card.caption.text = this._hover?.thumbnail === thumbnail ? this._hover.text : name;
             if (active)
@@ -345,17 +349,19 @@ export class Shelf {
             else
                 card.caption.remove_style_pseudo_class('active');
             card.bar.opacity = active ? 255 : 0;
-            this._fillBadge(card.badge, minimized);
+            this._fillBadge(card.badge, minimized, pinned);
 
             card.caption.accessible_name = thumbnail.accessible_name = [name, `workspace ${index + 1} of ${ws.count}`,
-                active && 'active', minimized.length && `${minimized.length} minimized`]
+                active && 'active', minimized.length && `${minimized.length} minimized`, pinned && 'has a pinned window']
                 .filter(Boolean).join(', ');
         }
     }
 
-    _fillBadge(badge, windows) {
+    _fillBadge(badge, windows, pinned) {
         badge.destroy_all_children();
-        badge.visible = windows.length > 0;
+        badge.visible = pinned || windows.length > 0;
+        if (pinned)
+            badge.add_child(new St.Icon({icon_name: 'view-pin-symbolic', icon_size: 16}));
         const tracker = Shell.WindowTracker.get_default();
         for (const window of windows.slice(0, MAX_ICONS)) {
             badge.add_child(tracker.get_window_app(window)?.create_icon_texture(16) ??

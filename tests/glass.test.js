@@ -56,7 +56,7 @@ for (const dark of [true, false]) {
             const t = tokens({dark, highContrast, blur});
             const o = tokens({dark: true, highContrast, blur});
             const files = Object.fromEntries(Object.keys(pictures(t)).map(name => [name, `/${name}.svg`]));
-            const css = surfaces(t, o, files) + panel(t, o, null) + panel(t, o, {ink: t.ink, tint: t.surface}) +
+            const css = surfaces(t, o, files) + panel(t, o, null, false) + panel(t, o, t.ink, true) +
                 Object.values(pictures(t)).join('');
             const bad = css.match(/.*(undefined|NaN|\[object).*/)?.[0];
             check(`nothing undefined: dark ${dark}, contrast ${highContrast}, blur ${blur}`, !bad, bad);
