@@ -58,7 +58,8 @@ export class Dock {
 `disable()` runs when the screen locks, so the main extension has no code running there. What the lock screen shows is
 drawn by `spaces-lock@antimatter-labs`, which GNOME runs in `unlock-dialog` mode only. The separation is enforced by
 GNOME rather than by our own checks: no launcher, search, clipboard or window preview can be reached from a locked
-screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
+screen because that code is not enabled. It gets copies of the few files it shares (`package.sh`: `ui/tokens.js`,
+`ui/motion.js`), since the main extension is off then. See [SECURITY.md](SECURITY.md).
 
 ## Shared services
 

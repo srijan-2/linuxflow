@@ -50,6 +50,7 @@ if wanted "auto restore over repeated logins"; then
     unset SPIKE_HOME
 fi
 if wanted preferences; then shell "$root/tests/shell-prefs.js"; fi
+if wanted "lock screen"; then shell "$root/tests/lock.js"; fi
 dock=ubuntu-dock@ubuntu.com,tiling-assistant@ubuntu.com
 for setup in "1920x1080:" "1280x720:" "1920x1080:$dock"; do
     for test in shelf drag input; do

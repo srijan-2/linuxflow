@@ -14,6 +14,18 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     for f in metadata.json extension.js ownership.js restore.js prefs.js model.js workspaces.js indicator.js shelf.js layout.js session.js report.js LICENSE stylesheet.css schemas/gschemas.compiled; do
       test -f "$ext/$f" || { echo "FAIL missing $f"; exit 1; }
     done
+    lock=$XDG_DATA_HOME/gnome-shell/extensions/spaces-lock@antimatter-labs
+    for f in metadata.json extension.js ui/tokens.js ui/motion.js LICENSE schemas/gschemas.compiled; do
+      test -f "$lock/$f" || { echo "FAIL missing lock $f"; exit 1; }
+    done
+    # every import of a file of ours must be in the package
+    for dir in "$ext" "$lock"; do
+      find "$dir" -name "*.js" | while read -r file; do
+        sed -n "s/^\(import\|export\) .* from .\(\.[^;]*\.js\).;.*/\2/p" "$file" | while read -r path; do
+          test -f "$(dirname "$file")/$path" || { echo "FAIL $file imports $path, which is not there"; exit 1; }
+        done || exit 1
+      done || exit 1
+    done
     echo "ok   installed files"
     test -s "$XDG_DATA_HOME/spaces/pre-install.dconf" && echo "ok   settings backup"
 
@@ -23,7 +35,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
 
     "$ROOT/uninstall.sh" >/dev/null
-    test ! -e "$ext" && echo "ok   extension removed"
+    test ! -e "$ext" && test ! -e "$lock" && echo "ok   extension removed"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
     echo "ok   settings restored without a running Shell"
