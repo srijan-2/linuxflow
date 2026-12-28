@@ -34,16 +34,25 @@ export function legible(color, surface, ratio = 3) {
     return result.map(Math.round);
 }
 
+// What the backdrop (backdrop.js) does to the picture behind a surface: contrast is squeezed into the
+// 70 % nearest the surface's own brightness, so white paper under dark glass stays readable at any opacity.
+export const GLASS = {range: 0.7, saturation: 1.5};
+
 // opacity: how solid surfaces are, 0.5 to 1. High contrast ignores it.
-export function tokens({dark = true, highContrast = false, accent = '#3584e4', opacity = 0.8} = {}) {
+// blur: whether a backdrop is there. Without one surfaces are more solid, because sharp shapes disturb reading more.
+export function tokens({dark = true, highContrast = false, accent = '#3584e4', opacity = 0.8, blur = false} = {}) {
     const base = dark ? [22, 25, 30] : [247, 248, 250];
     const ink = highContrast ? dark ? [255, 255, 255] : [0, 0, 0] : dark ? [244, 246, 248] : [20, 23, 27];
-    const alpha = highContrast ? 1 : Math.min(Math.max(opacity, 0.5), 1);
+    const wanted = highContrast ? 1 : Math.min(Math.max(opacity, 0.5), 1);
+    const alpha = blur ? wanted : 1 - (1 - wanted) * 0.4;
+    const glass = blur && wanted < 1;
     // the surface at its worst: over a wallpaper of the opposite brightness
-    const worst = over(base, alpha, dark ? [255, 255, 255] : [0, 0, 0]);
+    const range = glass ? GLASS.range : 1;
+    const worst = over(base, alpha, Array(3).fill(255 * (dark ? range : 1 - range)));
     const lume = legible(parseColor(accent), worst);
     return {
-        dark, highContrast, base, ink, alpha, worst, accent: lume,
+        dark, highContrast, base, ink, alpha, worst, accent: lume, blur: glass,
+        accentHover: over(ink, 0.12, lume),
         onAccent: contrast([255, 255, 255], lume) >= contrast([12, 14, 17], lume) ? [255, 255, 255] : [12, 14, 17],
         surface: rgba(base, alpha),
         solid: rgba(base, Math.max(alpha, 0.94)),
@@ -53,6 +62,8 @@ export function tokens({dark = true, highContrast = false, accent = '#3584e4', o
         fill: rgba(ink, 0.08),
         fillHover: rgba(ink, 0.15),
         fillPressed: rgba(ink, 0.22),
+        card: dark ? rgba(ink, 0.07) : 'rgba(255, 255, 255, 0.5)', // a sheet lying on the surface
+        cardHover: dark ? rgba(ink, 0.13) : 'rgba(255, 255, 255, 0.8)',
         hairline: rgba(ink, highContrast ? 0.9 : 0.16),
         shadow: dark ? 0.42 : 0.24,
     };
@@ -72,19 +83,25 @@ export function stylesheet(t) {
 .sp-display { font-weight: 300; font-size: 3.4em; color: ${t.text}; }
 .sp-lume { background-color: ${accent}; border-radius: 2px; }
 .sp-accent { color: ${accent}; }
+.sp-card { background-color: ${t.card}; border-radius: ${RADIUS.m}px; padding: ${SPACE.m}px; color: ${t.text}; }
 .sp-separator { background-color: ${t.hairline}; height: 1px; }
 .sp-button { background-color: ${t.fill}; border: 1px solid transparent; border-radius: ${RADIUS.m}px; padding: ${SPACE.s}px ${SPACE.m}px; color: ${t.text}; transition-duration: 120ms; }
 .sp-button:hover { background-color: ${t.fillHover}; }
 .sp-button:active { background-color: ${t.fillPressed}; }
-.sp-button:focus { border-color: ${accent}; box-shadow: inset 0 0 0 1px ${accent}; }
 .sp-button:checked { background-color: ${accent}; color: ${rgba(t.onAccent, 1)}; }
+.sp-button:checked:hover { background-color: ${rgba(t.accentHover, 1)}; }
+.sp-button:focus { border-color: ${accent}; box-shadow: inset 0 0 0 1px ${accent}; }
+.sp-button:checked:focus { border-color: ${t.text}; box-shadow: inset 0 0 0 1px ${t.text}; }
 .sp-button:insensitive { background-color: transparent; color: ${t.textOff}; }
 .sp-row { border-radius: ${RADIUS.m}px; padding: ${SPACE.s}px ${SPACE.m}px; spacing: ${SPACE.m}px; color: ${t.text}; transition-duration: 80ms; }
 .sp-row:hover { background-color: ${t.fill}; }
 .sp-row:selected, .sp-row:focus { background-color: ${t.fillHover}; box-shadow: inset 0 0 0 1px ${t.highContrast ? accent : t.hairline}; }
+.sp-row:active { background-color: ${t.fillPressed}; }
 .sp-row:insensitive { color: ${t.textOff}; }
 .sp-entry { background-color: ${t.fill}; border: 1px solid ${t.hairline}; border-radius: ${RADIUS.m}px; padding: ${SPACE.s}px ${SPACE.m}px; color: ${t.text}; caret-color: ${accent}; selection-background-color: ${accent}; selected-color: ${rgba(t.onAccent, 1)}; }
-.sp-entry:focus { border-color: ${accent}; }
+.sp-entry:focus { border-color: ${accent}; box-shadow: inset 0 0 0 1px ${accent} !important; }
+.sp-entry:insensitive { color: ${t.textOff}; }
+.sp-entry StLabel.hint-text { color: ${t.textSoft}; }
 .sp-chip { background-color: ${t.fill}; border-radius: ${RADIUS.s}px; padding: 2px ${SPACE.s}px; font-size: 0.85em; color: ${t.textSoft}; }
 .sp-badge { background-color: ${accent}; color: ${rgba(t.onAccent, 1)}; border-radius: 99px; padding: 1px 6px; font-size: 0.75em; font-weight: 700; }
 `;
