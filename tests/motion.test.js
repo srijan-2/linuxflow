@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // gjs -m tests/motion.test.js
 import {interpolate, resample, ribbon, shrink} from '../src/modules/motion/path.js';
 

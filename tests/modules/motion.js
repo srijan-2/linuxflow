@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Motion, windows: open, close, minimise, resize, show desktop. Above all: whatever happens in the middle of an
 // animation, Mutter hears of its end exactly once and no window stays hidden, moved, scaled or see-through.
 import Clutter from 'gi://Clutter';
@@ -50,7 +51,7 @@ function client(title, {dialog = false} = {}) {
 const find = title => global.display.list_all_windows().find(w => w.title === title);
 const actorOf = title => find(title)?.get_compositor_private();
 let stepping = () => false;
-const busy = () => stepping() || ['_mapping', '_destroying', '_minimizing', '_unminimizing', '_resizing', '_resizePending']
+const busy = () => stepping() || Main.wm._workspaceAnimation._switchData || ['_mapping', '_destroying', '_minimizing', '_unminimizing', '_resizing', '_resizePending']
     .some(set => Main.wm[set].size);
 
 // what is wrong with a window that should be plainly there
@@ -94,6 +95,10 @@ export async function run() {
     const ext = await spaces('motion');
     const settings = ext.getSettings('org.gnome.shell.extensions.spaces.motion');
     const module = () => ext._modules?.get('motion');
+    stepping = () => {
+        const part = module()?._running.get('windows')?.[1], fold = module()?._running.get('minimise')?.[0];
+        return part?._copies.size || part?._returning.size || fold?._fading.size;
+    };
     Main.overview.hide();
     await until(() => !Main.overview.visible);
     watch();
@@ -289,10 +294,6 @@ export async function run() {
 
     // show desktop
     const desktop = () => module()._running.get('windows')[1];
-    stepping = () => {
-        const part = module()?._running.get('windows')?.[1];
-        return part?._copies.size || part?._returning.size;
-    };
     a = client('e');
     await until(() => actorOf('e') && !busy());
     await sleep(300);

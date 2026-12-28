@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Motion, the rest: workspace switching by key and finger, overview, menus, notifications, app launch, preferences.
 // run: SIZE=1920x1080
 // run: SIZE=1920x1080,1280x720

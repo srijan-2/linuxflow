@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Motion, to look at: a contact sheet of each animation, and what a frame costs next to GNOME's own.
 // run: SIZE=1920x1080
 import Clutter from 'gi://Clutter';
@@ -41,10 +42,15 @@ export async function run({openWindow, windows}) {
         ws.append_new_workspace(false, global.get_current_time());
     const quiet = async () => {
         st.slow_down_factor = 1;
+        // a slowed switch goes on slowly, and GNOME trips over windows that change during one
+        await until(() => !Main.wm._workspaceAnimation._switchData, 60000);
         await sleep(900);
     };
 
-    client();
+    await record('open', async () => {
+        client();
+        await until(() => Main.wm._mapping.size);
+    }, 480);
     await until(() => windows().length === 1 && windows()[0].get_compositor_private()?.visible);
     await sleep(1500);
     const a = windows()[0];
@@ -53,7 +59,7 @@ export async function run({openWindow, windows}) {
 
     await record('minimise', () => a.minimize(), 480);
     await quiet();
-    await record('restore', () => a.unminimize(), 340);
+    await record('restore', () => a.unminimize(), 620);
     await quiet();
     a.maximize(3);
     await quiet();
@@ -63,7 +69,7 @@ export async function run({openWindow, windows}) {
     a.unminimize();
     a.set_icon_geometry(new Mtk.Rectangle());
     await quiet();
-    await record('unmaximise', () => a.unmaximize(3), 300);
+    await record('unmaximise', () => a.unmaximize(3), 500);
     await quiet();
     await record('maximise', () => a.maximize(3), 300);
     await quiet();
@@ -74,7 +80,7 @@ export async function run({openWindow, windows}) {
     const b = windows().find(w => w !== a);
     b.move_frame(true, 200, 200);
     await quiet();
-    await record('switch', () => go(1), 420);
+    await record('switch', () => go(1), 900);
     await quiet();
     a.unmaximize(3);
     b.change_workspace_by_index(1, false);
@@ -87,6 +93,9 @@ export async function run({openWindow, windows}) {
     await record('menu', () => menu.open(PopupAnimation.FULL), 160);
     await quiet();
     menu.close(PopupAnimation.FULL);
+    await quiet();
+    const note = Main.notify('Spaces', 'A notification');
+    await record('notification', () => note, 260);
     await quiet();
     await record('close', () => b.delete(global.get_current_time()), 200);
     await quiet();
