@@ -1,35 +1,55 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Saves the open windows and puts them back. Never closes a window or starts an app that has one.
+// Saves the open windows as a profile and puts them back. Never closes a window or starts an app that has one.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
-import {assign, fromFraction, match, parse, toFraction} from './layout.js';
+import {cleanName, match, MAX_WINDOWS} from './layout.js';
+import {
+    allWorkspaces, applyPlace, describe, differences, findPlace, parkWindows, prepareWorkspaces, Screens, userWindows,
+} from './placing.js';
+import {Store} from './store.js';
 
 const SETTLE = 1500; // ms without new windows before an app's windows are placed
 const TIMEOUT = 30000; // ms an app gets to show its windows
+const GRACE = 8000; // ms for more windows once every app has shown one; some bring theirs back by themselves
+// ms between two apps: starting one holds up the Shell for a moment, and Stop can still stop the rest
+const LAUNCH_GAP = 150;
 const VERIFY = 600; // ms a window gets to obey before it is checked
+const MAX_ASK = 8; // new windows asked of one app; a profile from elsewhere must not open hundreds
 // ms after login before an automatic restore, so apps that autostart show up and are not started twice
 // shortcut: an autostarted app slower than this is asked to start again; raise it if that happens
 const LOGIN_DELAY = 10000;
 
+const isDrawn = window => window.get_frame_rect().width > 0;
+const hasApp = id => ({app}) => app?.get_id() === id;
+
 export class Session {
-    // onChange() follows every change of .entries or .running
-    constructor(workspaces, onChange, timeout = TIMEOUT) {
+    // settings: the main ones and those of the profiles. onChange() follows every change of .entries or .running,
+    // onDamaged(path) is told about a profile that could not be read and was set aside.
+    constructor(workspaces, settings, own, onChange, onDamaged) {
         this._workspaces = workspaces;
+        this._own = own;
         this._onChange = onChange;
-        this._timeout = timeout;
+        this._store = new Store(settings, own, onDamaged);
+        this._screens = new Screens();
+        this._timeout = TIMEOUT;
         this._timers = new Set();
+        this._parts = new Map(); // name -> {save(), restore(data)}
+        this._items = []; // {saved, workspace, window, entry}
         this.entries = []; // {app, workspace (name), status: waiting|exact|partial|failed|stopped, detail}
         this.running = false;
-        this.path = GLib.build_filenamev([GLib.get_user_data_dir(), 'spaces', 'layout.json']);
+        this.name = ''; // of the profile being restored
+        this.parked = null; // {windows, workspace (name)} moved out of the way by the last restore
+        this.homeOf = workspace => workspace; // the lasting workspace behind a temporary one; see modules/flow/fullscreen.js
     }
 
     destroy() {
         this._onChange = () => {};
         this.stop();
         this._finish(); // also drops a login restore that has not started
+        this._store.destroy();
+        this._screens.destroy();
     }
 
     // True once per login: not after unlock or re-enable. The marker holds the Shell's process id,
@@ -48,109 +68,155 @@ export class Session {
     }
 
     restoreAtLogin() {
-        this._login = this._after(LOGIN_DELAY, () => this.restore());
+        // whatever autostarts is not in anybody's way, so nothing is parked
+        this._login = this._after(LOGIN_DELAY, () => this._restore(this._store.login, false));
     }
 
-    get exists() {
-        return GLib.file_test(this.path, GLib.FileTest.EXISTS);
+    // --- profiles
+
+    // [{id, name, savedAt, windows, login}] by name
+    profiles() {
+        return this._store.list();
     }
 
-    // null if there is none; a damaged file is set aside as .bak
-    load() {
-        if (!this.exists)
-            return null;
-        try {
-            const [, bytes] = GLib.file_get_contents(this.path);
-            return parse(new TextDecoder().decode(bytes));
-        } catch (e) {
-            console.warn(`Spaces: unreadable layout moved to ${this.path}.bak: ${e.message}`);
-            Gio.File.new_for_path(this.path).move(Gio.File.new_for_path(`${this.path}.bak`),
-                Gio.FileCopyFlags.OVERWRITE, null, null);
-            return null;
-        }
+    // id of the most recently used profile, or null
+    get current() {
+        return this._store.current;
     }
 
-    // returns {windows, unknown}: unknown ones are recorded but cannot be reopened
-    save() {
+    // changed() runs whenever profiles() may have a new answer
+    watch(changed) {
+        this._store.watch(changed);
+    }
+
+    rename(id, name) {
+        this._store.rename(id, name);
+    }
+
+    duplicate(id, name) {
+        return this._store.duplicate(id, name);
+    }
+
+    remove(id) {
+        this._store.remove(id);
+    }
+
+    setLogin(id) {
+        this._store.setLogin(id);
+    }
+
+    exportTo(id, path) {
+        this._store.exportTo(id, path);
+    }
+
+    importFrom(path) {
+        return this._store.importFrom(path);
+    }
+
+    // Something else to keep in every profile. part.save(windows) returns plain JSON data, or undefined for nothing;
+    // part.restore(data, windows) gets it back once the windows are placed. windows are the profile's Meta.Windows in
+    // the same order both times, with null for one that could not be restored.
+    addPart(name, part) {
+        this._parts.set(name, part);
+    }
+
+    removePart(name) {
+        this._parts.delete(name);
+    }
+
+    // --- saving
+
+    // Without an id: into the most recently used profile, or into a new one if a name is given.
+    // Returns {id, windows, unknown}: unknown ones are recorded but cannot be reopened.
+    save(id, name) {
+        const open = userWindows().filter(({window}) => isDrawn(window)).slice(0, MAX_WINDOWS);
+        if (!open.length)
+            return {id: null, windows: 0, unknown: 0};
+        const before = this._store.load(id ?? (name ? null : this.current));
+        if (id && !before)
+            throw new Error('This profile does not exist any more');
+        id ??= before ? this.current : GLib.uuid_string_random();
+
         const ws = this._workspaces;
-        const windows = this._windows().map(({window, app}) => {
-            const area = window.get_work_area_current_monitor();
-            return {
-                appId: app?.get_id() ?? '',
-                appName: app?.get_name() ?? window.get_wm_class() ?? 'Unknown app',
-                wmClass: window.get_wm_class() ?? '',
-                title: window.title ?? '',
-                workspace: window.get_workspace().index(),
-                rect: toFraction(window.get_frame_rect(), area),
-                maximized: window.get_maximized(),
-                fullscreen: window.is_fullscreen(),
-                minimized: window.minimized,
-                sticky: window.is_on_all_workspaces(),
-            };
-        });
-        if (!windows.length)
-            return {windows: 0, unknown: 0};
-        const layout = {
-            version: 1,
+        const screens = this._screens.list();
+        const lasting = allWorkspaces().filter(workspace => this.homeOf(workspace) === workspace);
+        const windows = open.map(({window, app}) => ({
+            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace())),
+        }));
+        this._store.write(id, {
+            version: 2,
+            name: cleanName(name ?? '') || before?.name || 'My layout',
             savedAt: new Date().toISOString(),
-            workspaces: Array.from({length: ws.count}, (_, i) => ({id: ws.id(i), name: ws.name(i)})),
+            workspaces: lasting.map(workspace => ({id: ws.id(workspace.index()), name: ws.name(workspace.index())})),
             windows,
-        };
-        GLib.mkdir_with_parents(GLib.path_get_dirname(this.path), 0o700);
-        // 0600 because window titles can be private; replace_contents is atomic
-        Gio.File.new_for_path(this.path).replace_contents(JSON.stringify(layout, null, 1), null, false,
-            Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
-        return {
-            windows: windows.length,
-            unknown: windows.filter(w => !this._lookup(w.appId)).length,
-        };
+            // parts that are off right now keep what they had
+            extras: {...before?.extras, ...this._saveParts(open.map(w => w.window))},
+        });
+        this._store.current = id;
+        return {id, windows: windows.length, unknown: windows.filter(w => !this._lookup(w.appId)).length};
     }
 
-    restore() {
-        this._cancel(this._login); // asked for by hand first: don't run twice
-        const layout = this.running || !this._workspaces.active ? null : this.load();
-        if (!layout)
-            return false;
-
-        const targets = this._prepareWorkspaces(layout.workspaces);
-        this._pending = new Map(); // appId -> [{saved, entry}]
-        this.entries = layout.windows.map(saved => {
-            const workspace = targets[saved.workspace];
-            const entry = {app: saved.appName || saved.appId, status: 'waiting', detail: '',
-                workspace: this._workspaces.name(workspace)};
-            if (!this._pending.has(saved.appId))
-                this._pending.set(saved.appId, []);
-            this._pending.get(saved.appId).push({saved: {...saved, workspace}, entry});
-            return entry;
-        });
-        this.running = true;
-
-        const open = this._windows();
-        for (const [appId, items] of this._pending) {
-            const app = this._lookup(appId);
-            const mine = open.filter(w => w.app?.get_id() === appId);
-            if (mine.length) {
-                // adopt what is open; a running app is never asked for more windows
-                this._place(appId, mine, 'the app is open with fewer windows');
-            } else if (!app) {
-                this._fail(appId, items, appId && !appId.startsWith('window:')
-                    ? 'not installed' : 'this app cannot be reopened');
-            } else {
-                try {
-                    app.launch(global.get_current_time(), -1, Shell.AppLaunchGpu.APP_PREF);
-                } catch (e) {
-                    this._fail(appId, items, `could not start: ${e.message}`);
-                }
+    _saveParts(windows) {
+        const extras = {};
+        for (const [name, part] of this._parts) {
+            try {
+                extras[name] = part.save(windows);
+            } catch (e) {
+                logError(e, `Spaces: ${name} could not be saved in the profile`);
             }
         }
+        return extras;
+    }
 
-        this._deadline = this._after(this._timeout, () => this._settled(true));
-        Shell.WindowTracker.get_default().connectObject('tracked-windows-changed', () => {
-            this._cancel(this._settle);
-            this._settle = this._after(SETTLE, () => this._settled(false));
-        }, this);
-        this._finishIfDone();
-        this._onChange();
+    // --- restoring
+
+    // false if there is nothing to restore or a restore is running
+    restore(id) {
+        return this._restore(id ?? this.current, this._own.get_boolean('park'));
+    }
+
+    _restore(id, park) {
+        this._cancel(this._login); // asked for by hand first: don't run twice
+        const profile = this.running || !this._workspaces.active || !id ? null : this._store.load(id);
+        if (!profile)
+            return false;
+        const previous = this.current === id ? null : this._store.load(this.current);
+        this._store.current = id;
+
+        const targets = prepareWorkspaces(this._workspaces, profile.workspaces);
+        this._items = profile.windows.map(saved => {
+            const workspace = targets[saved.workspace];
+            return {saved, workspace, window: null, entry: {
+                // its real name; the one in the file may come from elsewhere
+                app: this._lookup(saved.appId)?.get_name() ?? (saved.appName || saved.appId), status: 'waiting', detail: '',
+                workspace: this._workspaces.name(workspace.index()),
+            }};
+        });
+        this.entries = this._items.map(i => i.entry);
+        this.name = profile.name;
+        this.parked = null;
+        this._extras = profile.extras;
+        this._adoptOpen();
+        if (park) {
+            const taken = this._items.map(i => i.window);
+            const others = userWindows().map(({window}) => window).filter(window => !taken.includes(window));
+            this.parked = parkWindows(this._workspaces, others, targets, previous?.name);
+        }
+        this._start();
+        return true;
+    }
+
+    // once more for everything that did not work out
+    retry() {
+        const again = this._items.filter(i => i.entry.status !== 'exact');
+        if (this.running || !this._workspaces.active || !again.length)
+            return false;
+        for (const item of again) {
+            item.window = null;
+            Object.assign(item.entry, {status: 'waiting', detail: ''});
+        }
+        this._adoptOpen();
+        this._start();
         return true;
     }
 
@@ -165,127 +231,171 @@ export class Session {
         this._onChange();
     }
 
+    _start() {
+        this.running = true;
+        this._asked = new Set(); // apps already asked for new windows
+        const open = userWindows(), launch = [];
+        for (const [appId, items] of this._waiting()) {
+            const app = this._lookup(appId);
+            if (open.some(hasApp(appId))) {
+                if (!this._askForWindows(app, items.length))
+                    this._give(items, 'partial', 'the app is open with fewer windows');
+            } else if (!app) {
+                this._give(items, 'failed', appId && !appId.startsWith('window:')
+                    ? 'not installed' : 'this app cannot be reopened');
+            } else {
+                launch.push(app);
+            }
+        }
+
+        this._deadline = this._after(this._timeout, () => this._settled(true));
+        Shell.WindowTracker.get_default().connectObject('tracked-windows-changed', () => {
+            this._cancel(this._settle);
+            this._settle = this._after(SETTLE, () => this._settled(false));
+        }, this);
+        this._launch(launch);
+        this._finishIfDone();
+        this._onChange();
+    }
+
+    _launch([app, ...rest]) {
+        // anything but STOPPED: it is up, or on its way up, by itself
+        if (app?.get_state() === Shell.AppState.STOPPED) {
+            try {
+                app.launch(global.get_current_time(), -1, Shell.AppLaunchGpu.APP_PREF);
+            } catch (e) {
+                this._give(this._waiting().get(app.get_id()) ?? [], 'failed', `could not start: ${e.message}`);
+                this._finishIfDone();
+                this._onChange();
+            }
+        }
+        if (rest.length)
+            this._after(LAUNCH_GAP, () => this._launch(rest));
+    }
+
     _settled(last) {
-        const open = this._windows();
-        for (const [appId, items] of this._pending) {
-            const mine = open.filter(w => w.app?.get_id() === appId);
-            if (mine.length >= items.length || last && mine.length)
-                this._place(appId, mine, 'no window appeared');
+        this._adoptOpen();
+        const open = userWindows();
+        for (const [appId, items] of this._waiting()) {
+            const some = open.some(hasApp(appId));
+            if (last && some)
+                this._give(items, 'partial', 'the app opened fewer windows');
             else if (last)
-                this._fail(appId, items, 'no window appeared');
+                this._give(items, 'failed', 'no window appeared');
+            else if (some)
+                this._askForWindows(this._lookup(appId), items.length);
+        }
+        if (last) {
+            this._give(this._items.filter(i => i.entry.status === 'waiting' && !isDrawn(i.window)),
+                'failed', 'its window stayed empty');
+        } else if ([...this._waiting().keys()].every(appId => open.some(hasApp(appId)))) {
+            this._cancel(this._deadline);
+            this._deadline = this._after(Math.min(GRACE, this._timeout), () => this._settled(true));
         }
         this._finishIfDone();
         this._onChange();
     }
 
-    _windows() {
-        const tracker = Shell.WindowTracker.get_default();
-        return global.display.list_all_windows()
-            .filter(w => w.window_type === Meta.WindowType.NORMAL && !w.skip_taskbar)
-            .sort((a, b) => a.get_stable_sequence() - b.get_stable_sequence())
-            .map(window => ({window, app: tracker.get_window_app(window)}));
+    // appId -> items that have no window yet
+    _waiting() {
+        const waiting = new Map();
+        for (const item of this._items.filter(i => !i.window && i.entry.status === 'waiting')) {
+            const {appId} = item.saved;
+            waiting.set(appId, [...waiting.get(appId) ?? [], item]);
+        }
+        return waiting;
+    }
+
+    _give(items, status, detail) {
+        items.forEach(({entry}) => Object.assign(entry, {status, detail}));
     }
 
     _lookup(appId) {
         return Shell.AppSystem.get_default().lookup_app(appId);
     }
 
-    _prepareWorkspaces(saved) {
-        const ws = this._workspaces;
-        const targets = assign(saved, Array.from({length: ws.count}, (_, i) => ({id: ws.id(i), name: ws.name(i)})));
-        const count = ws.count;
-        while (ws.count <= Math.max(-1, ...targets))
-            global.workspace_manager.append_new_workspace(false, global.get_current_time());
-        targets.forEach((target, i) => {
-            if (target >= count && saved[i].name !== `Workspace ${target + 1}`)
-                ws.rename(ws.workspace(target), saved[i].name);
-        });
-        return targets;
-    }
-
-    _fail(appId, items, detail) {
-        items.forEach(({entry}) => Object.assign(entry, {status: 'failed', detail}));
-        this._pending.delete(appId);
-    }
-
-    _place(appId, open, missing) {
-        const items = this._pending.get(appId);
-        this._pending.delete(appId);
-        const pairs = match(items.map(i => i.saved), open.map(({window}) => ({
-            title: window.title, wmClass: window.get_wm_class(), workspace: window.get_workspace().index(),
-        })));
-        items.forEach(({saved, entry}, i) => {
-            if (pairs.has(i))
-                this._apply(open[pairs.get(i)].window, saved, entry);
-            else
-                Object.assign(entry, {status: 'failed', detail: missing});
-        });
-    }
-
-    _apply(window, saved, entry, retry = true) {
-        const manager = global.workspace_manager;
-        const area = manager.get_active_workspace()
-            .get_work_area_for_monitor(global.display.get_primary_monitor());
-        const rect = fromFraction(saved.rect, area);
-
-        if (saved.sticky) {
-            window.stick();
-        } else {
-            window.unstick();
-            window.change_workspace_by_index(saved.workspace, false);
-        }
-        if (window.minimized)
-            window.unminimize();
-        if (window.is_fullscreen())
-            window.unmake_fullscreen();
-        if (window.get_maximized())
-            window.unmaximize(Meta.MaximizeFlags.BOTH);
-        window.move_resize_frame(true, rect.x, rect.y, rect.width, rect.height);
-        if (saved.maximized)
-            window.maximize(saved.maximized);
-        if (saved.fullscreen)
-            window.make_fullscreen();
-        if (saved.minimized)
-            window.minimize();
-
-        this._after(VERIFY, () => {
-            const off = this._differences(window, saved, rect);
-            if (off.length && retry) {
-                this._apply(window, saved, entry, false);
-                return;
+    // gives open windows to the entries of their app, each to one
+    _adoptOpen() {
+        const screens = this._screens.list();
+        const taken = new Set(this._items.map(i => i.window));
+        const free = userWindows().filter(({window}) => !taken.has(window));
+        const all = allWorkspaces(); // one may have been deleted meanwhile
+        for (const [appId, items] of this._waiting()) {
+            const open = free.filter(hasApp(appId));
+            const pairs = match(
+                items.map(({saved, workspace}) =>
+                    ({...saved, workspace: all.indexOf(workspace), screen: findPlace(saved, screens).monitor})),
+                open.map(({window, app}) => ({...describe(window, app, screens), screen: window.get_monitor()})));
+            for (const [i, j] of pairs) {
+                items[i].window = open[j].window;
+                this._place(items[i]);
             }
-            Object.assign(entry, off.length
-                ? {status: 'partial', detail: `${off.join(', ')} not restored`}
-                : {status: 'exact', detail: ''});
+        }
+    }
+
+    // true if the app was, or already had been, asked. New windows are usually empty ones, so this is an option.
+    _askForWindows(app, count) {
+        if (!this._own.get_boolean('new-windows') || !app?.app_info?.list_actions().includes('new-window'))
+            return false;
+        if (!this._asked.has(app)) {
+            this._asked.add(app);
+            for (let i = 0; i < Math.min(count, MAX_ASK); i++)
+                app.launch_action('new-window', global.get_current_time(), -1);
+        }
+        return true;
+    }
+
+    // A window that is where it belongs is not touched, so restoring again changes nothing.
+    _place(item, tries = 2) {
+        const {window, saved, entry} = item;
+        const again = left => this._after(VERIFY, () => {
+            this._place(item, left);
             this._finishIfDone();
             this._onChange();
         });
+        // closed while we waited
+        if (!window.get_workspace()) {
+            Object.assign(entry, {status: 'failed', detail: 'the window was closed'});
+            return;
+        }
+        // nothing drawn yet: Mutter would still choose a place of its own
+        if (!isDrawn(window)) {
+            again(tries);
+            return;
+        }
+        const place = findPlace(saved, this._screens.list());
+        // a fullscreen window on its temporary workspace is where it belongs
+        const workspace = this.homeOf(window.get_workspace()) === item.workspace ? window.get_workspace() : item.workspace;
+        const gone = !allWorkspaces().includes(workspace);
+        const off = gone ? ['workspace'] : differences(window, saved, workspace, place);
+        if (off.length && !gone && tries) {
+            applyPlace(window, saved, workspace, place);
+            again(tries - 1);
+            return;
+        }
+        const detail = [
+            place.missing ? 'its screen is not connected, so it is on the main one' : '',
+            off.length ? `${off.join(', ')} not restored` : '',
+        ].filter(Boolean).join('; ');
+        Object.assign(entry, {status: detail ? 'partial' : 'exact', detail});
     }
 
-    _differences(window, saved, rect) {
-        // closed while we waited
-        if (!window.get_workspace())
-            return ['window'];
-        const off = [];
-        if (saved.sticky ? !window.is_on_all_workspaces() : window.get_workspace().index() !== saved.workspace)
-            off.push('workspace');
-        if (window.get_maximized() !== saved.maximized || window.is_fullscreen() !== saved.fullscreen ||
-            window.minimized !== saved.minimized)
-            off.push('window state');
-        // a maximised or fullscreen window has no rectangle of its own to check
-        if (!saved.maximized && !saved.fullscreen) {
-            const now = window.get_frame_rect();
-            if (Math.abs(now.x - rect.x) > 2 || Math.abs(now.y - rect.y) > 2)
-                off.push('position');
-            if (Math.abs(now.width - rect.width) > 2 || Math.abs(now.height - rect.height) > 2)
-                off.push('size');
-        }
-        return off;
-    }
+    // --- the end
 
     _finishIfDone() {
-        if (this.running && this.entries.every(e => e.status !== 'waiting'))
-            this._finish();
+        if (!this.running || this.entries.some(e => e.status === 'waiting'))
+            return;
+        this._finish();
+        const windows = this._items.map(({window}) => window?.get_workspace() ? window : null);
+        for (const [name, part] of this._parts) {
+            if (this._extras[name] === undefined)
+                continue;
+            try {
+                part.restore(this._extras[name], windows);
+            } catch (e) {
+                logError(e, `Spaces: ${name} could not be restored from the profile`);
+            }
+        }
     }
 
     _finish() {

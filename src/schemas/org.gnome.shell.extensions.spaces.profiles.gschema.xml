@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.profiles" path="/org/gnome/shell/extensions/spaces/profiles/">
+    <key name="last" type="s">
+      <default>''</default>
+      <summary>Profile saved or restored most recently</summary>
+    </key>
+    <key name="login" type="s">
+      <default>''</default>
+      <summary>Profile restored at login when auto-restore is on; empty means the most recently used one</summary>
+    </key>
+    <key name="park" type="b">
+      <default>false</default>
+      <summary>When restoring, move open windows that are not in the profile to a workspace of their own</summary>
+    </key>
+    <key name="new-windows" type="b">
+      <default>false</default>
+      <summary>Ask apps that are open with fewer windows than saved for new ones</summary>
+    </key>
+  </schema>
+</schemalist>

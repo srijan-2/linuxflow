@@ -18,7 +18,7 @@ export async function run({Main, Meta, Shell, Gio, GLib, sleep, log}) {
     };
 
     // stand-in apps: a .desktop file each, and a GTK program with the matching application id
-    const first = !GLib.file_test(`${data}/spaces/layout.json`, GLib.FileTest.EXISTS);
+    const first = !GLib.file_test(`${data}/spaces/profiles`, GLib.FileTest.EXISTS);
     if (first) {
         GLib.mkdir_with_parents(`${data}/applications`, 0o700);
         GLib.file_set_contents(`${data}/app.js`, `imports.gi.versions.Gtk = '4.0';
@@ -62,7 +62,7 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id} $
     await until(() => system.lookup_app('test.Mute.desktop'));
 
     if (first) {
-        check('nothing to restore yet', !ext._session.exists && ext._session.restore() === false);
+        check('nothing to restore yet', !ext._session.current && ext._session.restore() === false);
         while (wm.n_workspaces < 4)
             wm.append_new_workspace(false, global.get_current_time());
         ['Code', 'Web', 'Music', 'Extra'].forEach((n, i) => ext._workspaces.rename(wm.get_workspace_by_index(i), n));
@@ -88,7 +88,7 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id} $
         await sleep(1000);
         const result = ext._session.save();
         check('save records every window', result.windows === 7 && result.unknown === 0, JSON.stringify(result));
-        const info = Gio.File.new_for_path(ext._session.path).query_info('unix::mode', 0, null);
+        const info = Gio.File.new_for_path(ext._session._store.path(ext._session.current)).query_info('unix::mode', 0, null);
         check('file is private', (info.get_attribute_uint32('unix::mode') & 0o777) === 0o600);
         GLib.file_set_contents(`${data}/expected`,
             JSON.stringify(['one', 'm1', 'm2', 'max', 'min'].map(t => [t, state(win(t)), fraction(win(t))])));
@@ -211,7 +211,7 @@ Exec=sleep 60
     Main.extensionManager.disableExtension(uuid);
     await sleep(500);
     check('disable during restore: stopped, box gone', !session.running && !session._timers.size &&
-        !Main.uiGroup.get_children().some(c => c.style_class === 'spaces-report'));
+        !Main.uiGroup.get_children().some(c => c.style_class?.includes('spaces-restore')));
     await sleep(3000);
     for (const w of windows())
         w.delete(global.get_current_time());
@@ -220,7 +220,8 @@ Exec=sleep 60
     Main.extensionManager.enableExtension(uuid);
     await until(() => Main.extensionManager.lookup(uuid).state === 1);
     const fresh = Main.extensionManager.lookup(uuid).stateObj._session;
-    GLib.file_set_contents(fresh.path, '{broken');
-    check('damaged layout: set aside, nothing restored', fresh.restore() === false && !fresh.exists &&
-        read(`${fresh.path}.bak`) === '{broken');
+    const path = fresh._store.path(fresh.current);
+    GLib.file_set_contents(path, '{broken');
+    check('damaged layout: set aside, nothing restored', fresh.restore() === false && !fresh.current &&
+        read(`${path}.bak`) === '{broken');
 }

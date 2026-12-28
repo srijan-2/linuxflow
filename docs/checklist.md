@@ -11,5 +11,7 @@ Rehearse recovery first (README, "Problems").
 - [ ] Lock and unlock: workspaces and names unchanged
 - [ ] Log out and in: names and order unchanged
 - [ ] Save, then restore, with your real apps (Firefox, VS Code, snaps, Android Studio, tray apps)
+- [ ] Two profiles: save "Work" and "Home", switch between them with apps open; nothing closes, nothing opens twice
+- [ ] Plug in an external monitor, save, unplug, restore: windows come to the laptop screen, and back after replugging
 - [ ] Turn on restore at login and reboot five times: no app opens twice
 - [ ] Uninstall: GNOME workspace settings are as before
