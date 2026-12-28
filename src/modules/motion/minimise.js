@@ -31,12 +31,16 @@ export class Minimise {
         this._injections = new InjectionManager();
         beforeDone(this._injections, ['_minimizing'], '_minimizeWindowDone', actor => this._stop(actor));
         beforeDone(this._injections, ['_unminimizing'], '_unminimizeWindowDone', actor => this._stop(actor));
+        // GNOME ends every other kind of effect here and forgets this one
+        global.window_manager.connectObject('kill-window-effects',
+            (shellwm, actor) => Main.wm._unminimizeWindowDone(shellwm, actor), this);
         this._undo.push(
             replaceHandler('minimize', (shellwm, actor) => this._minimise(shellwm, actor)),
             replaceHandler('unminimize', (shellwm, actor) => this._restore(shellwm, actor)));
     }
 
     disable() {
+        global.window_manager.disconnectObject(this);
         this._undo.splice(0).forEach(undo => undo());
         for (const actor of [...this._running.keys()]) {
             Main.wm._minimizeWindowDone(global.window_manager, actor);
