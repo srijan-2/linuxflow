@@ -4,9 +4,11 @@
 import {Depth} from './depth.js';
 import {Flow} from './flow.js';
 import {Glass} from './glass.js';
+import {Motion} from './motion.js';
 
 export const MODULES = {
     glass: Glass,
+    motion: Motion,
     flow: Flow,
     depth: Depth,
 };

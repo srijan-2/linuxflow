@@ -5,9 +5,11 @@
 import {DepthPage} from './depth.js';
 import {flow} from './flow.js';
 import * as Glass from './glass.js';
+import {fill as motion} from './motion.js';
 
 export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
+    motion: {title: 'Motion', subtitle: 'How windows, workspaces and menus move', fill: motion},
     flow,
     depth: DepthPage,
 };
