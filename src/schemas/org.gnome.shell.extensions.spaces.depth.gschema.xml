@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.depth" path="/org/gnome/shell/extensions/spaces/depth/">
+    <key name="follow-pointer" type="b">
+      <default>true</default>
+      <summary>Near parts of the wallpaper move a little against far ones as the pointer moves</summary>
+    </key>
+    <key name="drift" type="b">
+      <default>false</default>
+      <summary>Slow camera movement over the wallpaper</summary>
+    </key>
+    <key name="amplitude" type="i">
+      <range min="4" max="24"/>
+      <default>12</default>
+      <summary>How far the nearest point moves against the farthest, in pixels</summary>
+    </key>
+    <key name="pause-on-battery" type="b">
+      <default>true</default>
+      <summary>No movement on battery</summary>
+    </key>
+    <key name="light" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="grade"/>
+        <choice value="pictures"/>
+      </choices>
+      <default>'off'</default>
+      <summary>Light over the day: off, the same picture in another light, or a set of pictures</summary>
+    </key>
+    <key name="morning" type="d">
+      <range min="4" max="10"/>
+      <default>7</default>
+      <summary>Hour of dawn</summary>
+    </key>
+    <key name="evening" type="d">
+      <range min="15" max="22"/>
+      <default>19</default>
+      <summary>Hour of dusk</summary>
+    </key>
+    <key name="light-pictures" type="a{ss}">
+      <default>{}</default>
+      <summary>Picture (URI) for dawn, day, dusk and night; a missing one continues the one before</summary>
+    </key>
+    <key name="wallpapers" type="a{ss}">
+      <default>{}</default>
+      <summary>Workspace id to picture (URI); every other workspace shows GNOME's wallpaper</summary>
+    </key>
+  </schema>
+</schemalist>
