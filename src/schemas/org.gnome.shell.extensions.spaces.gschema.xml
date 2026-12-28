@@ -37,5 +37,58 @@
       <default>[]</default>
       <summary>Move the current workspace right</summary>
     </key>
+    <key name="module-glass" type="b">
+      <default>false</default>
+      <summary>Glass: one look for panel, menus, notifications and pop-ups</summary>
+    </key>
+    <key name="module-motion" type="b">
+      <default>false</default>
+      <summary>Motion: window and desktop animations</summary>
+    </key>
+    <key name="module-flow" type="b">
+      <default>false</default>
+      <summary>Flow: app assignment, edge drag, fullscreen spaces, app overview, recent order</summary>
+    </key>
+    <key name="module-command" type="b">
+      <default>false</default>
+      <summary>Command: search everything from the keyboard</summary>
+    </key>
+    <key name="module-dock" type="b">
+      <default>false</default>
+      <summary>Dock</summary>
+    </key>
+    <key name="module-tiling" type="b">
+      <default>false</default>
+      <summary>Tiling: snap targets, task groups, focused switching</summary>
+    </key>
+    <key name="module-control" type="b">
+      <default>false</default>
+      <summary>Control: quick settings, on-screen displays, focus mode, notifications</summary>
+    </key>
+    <key name="module-widgets" type="b">
+      <default>false</default>
+      <summary>Desktop widgets</summary>
+    </key>
+    <key name="module-depth" type="b">
+      <default>false</default>
+      <summary>Depth: layered and moving wallpapers</summary>
+    </key>
+    <key name="module-monitors" type="b">
+      <default>false</default>
+      <summary>Independent monitors (experimental)</summary>
+    </key>
+    <key name="starting" type="as">
+      <default>[]</default>
+      <summary>Modules being started; left over only if the Shell crashed meanwhile</summary>
+    </key>
+    <key name="accent" type="s">
+      <default>''</default>
+      <summary>Accent colour as #rrggbb; empty follows GNOME's theme or the wallpaper</summary>
+    </key>
+    <key name="surface-opacity" type="d">
+      <range min="0.5" max="1.0"/>
+      <default>0.8</default>
+      <summary>How solid Spaces surfaces are</summary>
+    </key>
   </schema>
 </schemalist>

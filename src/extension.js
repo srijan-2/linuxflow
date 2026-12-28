@@ -6,10 +6,13 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Indicator} from './indicator.js';
+import {Modules} from './modules.js';
+import {MODULES} from './modules/index.js';
 import {restore, takeOver} from './ownership.js';
 import {Report} from './report.js';
 import {Session} from './session.js';
 import {Shelf} from './shelf.js';
+import {Theme} from './ui/theme.js';
 import {Workspaces} from './workspaces.js';
 
 export default class SpacesExtension extends Extension {
@@ -65,6 +68,19 @@ export default class SpacesExtension extends Extension {
                 Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, handler);
         }
 
+        this._theme = new Theme(this._settings);
+        this._modules = new Modules(this._settings, MODULES, {
+            extension: this,
+            settings: name => this.getSettings(`org.gnome.shell.extensions.spaces.${name}`),
+            theme: this._theme,
+            workspaces: this._workspaces,
+            session: this._session,
+            indicator: this._indicator,
+            shelf: this._shelf,
+            module: name => this._modules.get(name),
+        });
+        this._modules.start();
+
         this._settings.connectObject('changed::manage-workspaces', () => {
             this._sync();
             this._workspaces.reload();
@@ -75,6 +91,9 @@ export default class SpacesExtension extends Extension {
     // going back to dynamic workspaces would delete the empty ones.
     disable() {
         this._settings.disconnectObject(this);
+        this._modules.destroy();
+        this._theme.destroy();
+        this._modules = this._theme = null;
         this._injections.clear();
         this._injections = null;
         Object.keys(this._keys).forEach(name => Main.wm.removeKeybinding(name));

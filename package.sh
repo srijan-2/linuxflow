@@ -1,12 +1,24 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds the extension zip: ./package.sh [directory], default dist/
+# Builds the extension zips: ./package.sh [directory], default dist/
+#   ./package.sh --unpacked <extensions directory>   unpacks them there instead (tests run what ships)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-out=${1:-$here/dist}
+unpack=
+if [ "${1:-}" = --unpacked ]; then unpack=$2; out=$(mktemp -d); trap 'rm -rf "$out"' EXIT; else out=${1:-$here/dist}; fi
 mkdir -p "$out"
-gnome-extensions pack "$here/src" -o "$out" --force --extra-source="$here/LICENSE" \
-  --extra-source=ownership.js --extra-source=restore.js --extra-source=model.js --extra-source=workspaces.js \
-  --extra-source=indicator.js --extra-source=shelf.js --extra-source=layout.js --extra-source=session.js \
-  --extra-source=report.js >/dev/null
-echo "$out/spaces@antimatter-labs.shell-extension.zip"
+
+set -- --extra-source="$here/LICENSE"
+for path in "$here"/src/*; do
+  case ${path##*/} in
+    metadata.json|extension.js|prefs.js|stylesheet.css|schemas) ;; # packed by themselves
+    *) set -- "$@" --extra-source="${path##*/}" ;;
+  esac
+done
+gnome-extensions pack "$here/src" -o "$out" --force "$@" >/dev/null
+
+for zip in "$out"/spaces*.shell-extension.zip; do
+  if [ -z "$unpack" ]; then echo "$zip"; continue; fi
+  dir="$unpack/$(basename "$zip" .shell-extension.zip)"
+  rm -rf "$dir" && mkdir -p "$dir" && unzip -q "$zip" -d "$dir" && glib-compile-schemas "$dir/schemas"
+done

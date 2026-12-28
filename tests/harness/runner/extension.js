@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
@@ -7,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 export const sleep = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (r(), false)));
 export const log = (...a) => console.log('SPIKE', ...a);
 
-// A real Wayland client in the headless shell, titled so spikes can find it.
+// A real Wayland client in the headless shell, titled so tests can find it.
 function openWindow(title) {
     const launcher = new Gio.SubprocessLauncher();
     launcher.setenv('WAYLAND_DISPLAY', 'spikes-0', true);
@@ -19,21 +20,27 @@ function openWindow(title) {
 }
 const windows = () => global.display.list_all_windows();
 
+let started = false; // the lock screen turns extensions off and on again
+
 export default class Runner {
     enable() {
+        if (started)
+            return;
+        started = true;
         // extensions load asynchronously, so startup-complete may already have fired
         (async () => {
             while (Main.layoutManager._startingUp)
                 await sleep(100);
             try {
-                const spike = await import(`file://${GLib.getenv('SPIKE')}`);
-                await spike.run({Main, Meta, Shell, Gio, GLib, sleep, log, openWindow, windows});
+                const test = await import(`file://${GLib.getenv('SPIKE')}`);
+                await test.run({Main, Meta, Shell, Gio, GLib, sleep, log, openWindow, windows});
                 log('done');
             } catch (e) {
-                log('FAILED', e.message, e.stack);
+                log('FAIL test stopped:', e.message, e.stack);
             }
             global.context.terminate();
         })();
     }
+
     disable() {}
 }

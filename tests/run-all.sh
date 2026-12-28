@@ -1,59 +1,71 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The whole suite, or with an argument only the parts whose name contains it: tests/run-all.sh dock
+# Module tests (tests/modules/*.js) may say how to run them, one line per run:
+#   // run: SIZE=1920x1080,1280x720 EXTRA=ubuntu-dock@ubuntu.com
+# and one line for a log message the test provokes on purpose (extended regular expression):
+#   // expect: dock could not start
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
+only=${1:-}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-glib-compile-schemas --targetdir="$T" "$root/src/schemas"
-echo "--- unit"
-GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" gjs -m "$root/tests/ownership.test.js"
-GSETTINGS_BACKEND=memory gjs -m "$root/tests/model.test.js"
-gjs -m "$root/tests/layout.test.js"
-echo "--- install / uninstall"
-"$root/tests/install.test.sh"
-echo "--- headless Shell lifecycle"
-LOG="$T/shell.log" "$root/spikes/run.sh" ../tests/shell-lifecycle.js | tee "$T/out"
-grep -q 'SPIKE done' "$T/out"
-if grep -qE 'FAIL|JS ERROR' "$T/out"; then exit 1; fi
-if grep -iE 'spaces.*(error|warning|critical)|already disposed' "$T/shell.log"; then exit 1; fi
-echo "--- headless Shell: workspace actions, then a new login"
-export SPIKE_HOME="$T/home"; mkdir "$SPIKE_HOME"
-for phase in shell-workspaces.js shell-relogin.js; do
-    LOG="$T/$phase.log" "$root/spikes/run.sh" "../tests/$phase" | tee "$T/$phase.out"
-    grep -q 'SPIKE done' "$T/$phase.out"
-    if grep -qE 'FAIL|JS ERROR' "$T/$phase.out"; then exit 1; fi
-    if grep -iE 'spaces.*(error|warning|critical)|already disposed' "$T/$phase.log"; then exit 1; fi
-done
-echo "--- headless Shell: save layout, then restore after a new login at a smaller screen"
-export SPIKE_HOME="$T/layout-home"; mkdir "$SPIKE_HOME"
-for size in 1920x1080 1280x720; do
-    LOG="$T/layout.log" SIZE=$size "$root/spikes/run.sh" ../tests/shell-layout.js | tee "$T/layout.out"
-    grep -q 'SPIKE done' "$T/layout.out"
-    if grep -qE 'FAIL|JS ERROR' "$T/layout.out"; then exit 1; fi
-    if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/layout.log" | grep -v 'unreadable layout'; then exit 1; fi
-done
-echo "--- headless Shell: auto restore over repeated logins"
-export SPIKE_HOME="$T/auto-home"; mkdir "$SPIKE_HOME"
-for login in 0 1 2 3 4 5 6; do
-    LOG="$T/auto.log" "$root/spikes/run.sh" ../tests/shell-auto.js | tee "$T/auto.out"
-    grep -q 'SPIKE done' "$T/auto.out"
-    if grep -qE 'FAIL|JS ERROR' "$T/auto.out"; then exit 1; fi
-    if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/auto.log"; then exit 1; fi
-done
-echo "--- headless Shell: preferences"
-unset SPIKE_HOME
-LOG="$T/prefs.log" "$root/spikes/run.sh" ../tests/shell-prefs.js | tee "$T/prefs.out"
-grep -q 'SPIKE done' "$T/prefs.out"
-if grep -qE 'FAIL|JS ERROR' "$T/prefs.out"; then exit 1; fi
-if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/prefs.log"; then exit 1; fi
-echo "--- headless Shell: card shelf"
-unset SPIKE_HOME
+export OUT="${OUT:-$root/tests/out}"
+mkdir -p "$OUT"
+count=0
+
+wanted() { case $1 in *"$only"*) count=$((count + 1)); echo "--- $1" ;; *) return 1 ;; esac; }
+
+# shell <test file> [ignored warnings]: a headless Shell must finish, with no failed check and no error of ours
+shell() {
+    LOG="$T/shell.log" "$root/tests/harness/run.sh" "$1" | tee "$T/out"
+    bad=0
+    grep -q 'SPIKE done' "$T/out" || { echo "FAIL $1 did not finish"; bad=1; }
+    if grep -qE 'FAIL|JS ERROR' "$T/out"; then bad=1; fi
+    if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/shell.log" | grep -vE "${2:-^$}"; then bad=1; fi
+    if [ $bad = 1 ]; then cp "$T/shell.log" "$OUT/failed.log"; echo "full log: $OUT/failed.log"; exit 1; fi
+}
+
+if wanted unit; then
+    glib-compile-schemas --strict --targetdir="$T" "$root/src/schemas"
+    for test in "$root"/tests/*.test.js; do
+        GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" gjs -m "$test"
+    done
+fi
+if wanted "install and uninstall"; then "$root/tests/install.test.sh"; fi
+if wanted lifecycle; then shell "$root/tests/shell-lifecycle.js"; fi
+if wanted "workspaces, then a new login"; then
+    export SPIKE_HOME="$T/home"; mkdir "$SPIKE_HOME"
+    shell "$root/tests/shell-workspaces.js"
+    shell "$root/tests/shell-relogin.js"
+    unset SPIKE_HOME
+fi
+if wanted "layout: save, then restore after a new login at a smaller screen"; then
+    export SPIKE_HOME="$T/layout-home"; mkdir "$SPIKE_HOME"
+    for size in 1920x1080 1280x720; do SIZE=$size shell "$root/tests/shell-layout.js" 'unreadable layout'; done
+    unset SPIKE_HOME
+fi
+if wanted "auto restore over repeated logins"; then
+    export SPIKE_HOME="$T/auto-home"; mkdir "$SPIKE_HOME"
+    for login in 0 1 2 3 4 5 6; do shell "$root/tests/shell-auto.js"; done
+    unset SPIKE_HOME
+fi
+if wanted preferences; then shell "$root/tests/shell-prefs.js"; fi
 dock=ubuntu-dock@ubuntu.com,tiling-assistant@ubuntu.com
 for setup in "1920x1080:" "1280x720:" "1920x1080:$dock"; do
-  for test in shelf drag input; do
-    echo "$test ${setup}"
-    LOG="$T/shelf.log" SIZE=${setup%%:*} EXTRA=${setup#*:} "$root/spikes/run.sh" "../tests/shell-$test.js" | tee "$T/shelf.out"
-    grep -q 'SPIKE done' "$T/shelf.out"
-    if grep -qE 'FAIL|JS ERROR' "$T/shelf.out"; then exit 1; fi
-    if grep -iE 'spaces.*(error|warning|critical)|already disposed' "$T/shelf.log"; then exit 1; fi
-  done
+    for test in shelf drag input; do
+        if wanted "$test $setup"; then SIZE=${setup%%:*} EXTRA=${setup#*:} shell "$root/tests/shell-$test.js"; fi
+    done
 done
-echo "ALL PASSED"
+for test in "$root"/tests/modules/*.js; do
+    [ -e "$test" ] || continue
+    name=$(basename "$test" .js)
+    sed -n 's,^// run: *,,p' "$test" > "$T/runs"
+    [ -s "$T/runs" ] || echo > "$T/runs"
+    expected=$(sed -n 's,^// expect: *,,p' "$test")
+    while read -r setup <&3; do
+        # shellcheck disable=SC2086
+        if wanted "module $name $setup"; then (for v in $setup; do export "${v?}"; done; shell "$test" "$expected"); fi
+    done 3< "$T/runs"
+done
+[ $count -gt 0 ] || { echo "nothing is called \"$only\""; exit 1; }
+echo "ALL PASSED ($count parts)"

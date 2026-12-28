@@ -5,6 +5,8 @@ import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {PAGES} from './prefs/index.js';
+
 const SHORTCUTS = {
     'new-workspace': 'New workspace',
     'rename-workspace': 'Rename current workspace',
@@ -17,7 +19,7 @@ export default class SpacesPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         window._settings = settings;
-        const page = new Adw.PreferencesPage();
+        const page = new Adw.PreferencesPage({title: 'Spaces', icon_name: 'view-grid-symbolic'});
         window.add(page);
 
         const workspaces = new Adw.PreferencesGroup({title: 'Workspaces'});
@@ -47,6 +49,38 @@ export default class SpacesPreferences extends ExtensionPreferences {
             row.add_suffix(label);
             row.connect('activated', () => this._record(window, settings, key, title));
             shortcuts.add(row);
+        }
+
+        if (Object.keys(PAGES).length)
+            this._fillModules(window, settings);
+    }
+
+    _fillModules(window, settings) {
+        const page = new Adw.PreferencesPage({title: 'Modules', icon_name: 'application-x-addon-symbolic'});
+        window.add(page);
+        const group = new Adw.PreferencesGroup({
+            title: 'Modules',
+            description: 'Each works on its own and can be turned off at any time',
+        });
+        page.add(group);
+        for (const [name, {title, subtitle, fill}] of Object.entries(PAGES)) {
+            const row = new Adw.SwitchRow({title, subtitle});
+            settings.bind(`module-${name}`, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            group.add(row);
+            if (!fill)
+                continue;
+            const open = new Gtk.Button({
+                icon_name: 'emblem-system-symbolic', tooltip_text: `${title} settings`,
+                valign: Gtk.Align.CENTER, css_classes: ['flat'],
+            });
+            open.connect('clicked', () => {
+                const own = new Adw.PreferencesPage();
+                fill(own, this.getSettings(`org.gnome.shell.extensions.spaces.${name}`), window, settings);
+                const view = new Adw.ToolbarView({content: own});
+                view.add_top_bar(new Adw.HeaderBar());
+                window.push_subpage(new Adw.NavigationPage({title, child: view}));
+            });
+            row.add_suffix(open);
         }
     }
 

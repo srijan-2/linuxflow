@@ -1,0 +1,76 @@
+# Architecture
+
+One GNOME Shell extension with a small core and optional modules, plus a separate, much smaller extension for the lock
+screen. Target: GNOME Shell 46.0, Mutter 46.2, GJS 1.80.2, Wayland.
+
+```
+src/                          spaces@antimatter-labs   (session mode: user only)
+├── extension.js              enable/disable, wires the core together
+├── ownership.js restore.js   the only code that changes GNOME's own workspace settings; also the recovery path
+├── workspaces.js model.js    workspace identity, names, order
+├── session.js layout.js      saving and restoring layouts and profiles
+├── shelf.js indicator.js report.js
+├── modules.js                turns modules on and off, isolates failures, crash guard
+├── modules/index.js          registry: name -> class
+├── modules/<name>.js         one optional module each (more files in modules/<name>/ when needed)
+├── ui/tokens.js theme.js     design tokens, generated stylesheet
+├── ui/motion.js              shared timing
+├── prefs.js prefs/<name>.js  preferences (separate process, GTK 4 / Adwaita)
+└── schemas/*.xml             one schema per module
+lock/                         spaces-lock@antimatter-labs (session mode: unlock-dialog only)
+tests/harness/                isolated headless Shell, mocks, helpers
+```
+
+## Module contract
+
+```js
+export class Dock {
+    constructor(context) {}  // stores references only, nothing visible, nothing connected
+    enable() {}              // may throw; the manager then calls disable() and carries on without it
+    disable() {}             // must cope with a half-finished enable(), and leave no trace
+}
+```
+
+- Register the class in `src/modules/index.js`, its page in `src/prefs/index.js`. Its switch is `module-<name>` in the
+  main schema (already there). Its own keys go in `schemas/org.gnome.shell.extensions.spaces.<name>.gschema.xml`,
+  path `/org/gnome/shell/extensions/spaces/<name>/`.
+- `context`: `extension`, `settings(name)`, `theme`, `workspaces`, `session`, `indicator`, `shelf`, `module(name)`
+  (another running module or null; never assume it is there).
+- **`disable()` runs on every screen lock.** It must not undo the user's choices, only this module's traces.
+- Everything a module connects, it connects with `connectObject(..., this)` or stores, so `disable()` can undo it.
+  Timers are stored and removed. Overrides go through `InjectionManager`. Actors are destroyed.
+- Private Shell API is allowed only where nothing public exists. Check that it is there before patching, fall back to
+  stock behaviour if not, and list it in the table below.
+- Pure logic (maths, parsing, ranking) goes in files without Shell imports, tested with plain `gjs`.
+
+## Failure handling
+
+| What fails | What happens |
+|---|---|
+| A module throws while starting | It is stopped and cleaned up, a notification says so, everything else runs |
+| The Shell dies within 20 s of starting modules | At the next login those modules are switched off and a notification says so (`starting` key) |
+| The Shell keeps crashing | GNOME itself turns all extensions off |
+| Everything is broken | `uninstall.sh` works from a text console |
+
+## Lock screen
+
+`disable()` runs when the screen locks, so the main extension has no code running there. What the lock screen shows is
+drawn by `spaces-lock@antimatter-labs`, which GNOME runs in `unlock-dialog` mode only. The separation is enforced by
+GNOME rather than by our own checks: no launcher, search, clipboard or window preview can be reached from a locked
+screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
+
+## Shared services
+
+- **Theme** (`ui/theme.js`): writes and loads a stylesheet generated from `ui/tokens.js`. Follows light/dark, high
+  contrast, accent and opacity. Modules use the `sp-*` classes and listen to `changed` only if they draw by hand.
+- **Session** (`session.js`): `profiles()`, `save(id)`, `restore(id)`, `stop()`, `running`, `entries`.
+- **Workspaces** (`workspaces.js`): `count`, `activeIndex`, `name(i)`, `id(i)`, `workspace(i)`, `create()`, `remove(i)`,
+  `move(a, b)`, `rename(ws, name)`. Workspace ids survive renames, reorders and logins; store ids, not positions.
+
+## Private Shell API in use
+
+| File | What | Why nothing public |
+|---|---|---|
+| `shelf.js` | `ThumbnailsBox` methods, `_thumbnails`, `_porthole`, `_indicator`, `_maxThumbnailScale` | GNOME has no API for the workspace strip |
+| `extension.js` | `Shell.App.open_new_window` override | one-window apps |
+| `ui/theme.js` | style class `workspace-thumbnail-indicator` | GNOME 46 has no accent colour setting |
