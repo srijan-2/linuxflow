@@ -64,6 +64,11 @@ screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
 
 - **Theme** (`ui/theme.js`): writes and loads a stylesheet generated from `ui/tokens.js`. Follows light/dark, high
   contrast, accent and opacity. Modules use the `sp-*` classes and listen to `changed` only if they draw by hand.
+  - `theme.backdrop(actor)` blurs what is behind a surface. Call it once for every floating surface; it does nothing
+    while Glass or its blur is off and goes with the actor. The actor's parent must not line its children up: no
+    `St.BoxLayout`; an `St.Bin` is fine. It shows windows and wallpaper only, not other Shell surfaces below.
+  - `theme.variant({dark: true})` gives the tokens for something that is always dark, like the overview.
+  - `theme.accent`, `theme.blur`: set by Glass only.
 - **Session** (`session.js`): `profiles()` (cheap, for menus), `current`, `save(id?, name?)`, `restore(id?)`, `retry()`,
   `stop()`, `running`, `entries`, `watch(changed)`, `rename`, `duplicate`, `remove`, `setLogin`, `exportTo`, `importFrom`.
   `addPart(name, {save(windows), restore(data, windows)})` / `removePart(name)` keep a module's own data in every
@@ -81,4 +86,5 @@ screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
 | `modules/flow/assign.js` | `WindowMenu.prototype._buildMenu` override | adds one item to the window menu |
 | `modules/flow/appOverview.js` | `Shell.WindowPreviewLayout`, `BackgroundManager` | GNOME's own layout maths |
 | `modules/flow/search.js` | `Main.overview.searchController.addProvider` | in-process search provider |
-| `ui/theme.js` | style class `workspace-thumbnail-indicator` | GNOME 46 has no accent colour setting |
+| `modules/glass.js` | overrides of `BoxPointer.open`, `SwitcherPopup.show`, `OsdWindowManager.show`; `_switcherList`, `_osdWindows`, `_hbox`, `messageTray._bannerBin` | these surfaces come and go, and each needs its backdrop when it opens |
+| `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |

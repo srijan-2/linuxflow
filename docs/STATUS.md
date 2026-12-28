@@ -13,8 +13,8 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 |---|---|---|
 | Foundation: modules, theme, harness | main | done |
 | Profiles (K) | main | merged |
-| Glass, Flow, Motion, Depth | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
-| Dock, Command, Control | same | implementing |
+| Glass (E), Flow (A11-A18) | main | merged |
+| Motion, Depth, Dock, Command, Control | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
 | Tiling, Widgets, Lock, Monitors | | pending |
 | Reviews: security, performance, visual, regression | | pending |
 | Installer for two extensions, README, package | | pending |
@@ -33,6 +33,26 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
 | A1-A10 core | verified | `workspaces.js` `shelf.js` `indicator.js` `extension.js` | nested: `shell-*.js`; hardware: works after enabling, new Chrome windows open per workspace (the user, 2026-12-25) | hardware checklist open; Spotify one-window behaviour not confirmed in real use |
+
+| A11 recent workspace | verified | `modules/flow/recent.js` | nested `flow-switch.js` | shortcuts of Flow ship unset; the page suggests keys |
+| A12 drag across the edge | verified | `modules/flow/edge.js` | nested `flow-edge.js`, virtual mouse, also with Tiling Assistant | real touchpad and mouse open |
+| A13 app overview | verified | `modules/flow/appOverview.js` | nested `flow-apps.js`; 12 windows: median 2-3 ms a frame, single frames to 26 ms | its filter does not take input methods |
+| A14 workspace search | verified | `modules/flow/search.js` | nested | a same-named app ranks first; "workspace mail" is direct |
+| A15 app assignments | verified | `modules/flow/assign.js` | nested `flow-assign.js` | |
+| A16 pinned windows | verified | `modules/flow.js` `shelf.js` | nested `flow-switch.js` | |
+| A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile | needs "Keep empty workspaces"; lock only simulated |
+| A18 recent-use order (off) | verified | `modules/flow/recent.js` | nested | |
+
+### E · Glass
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| E1 GNOME surfaces | verified | `modules/glass/native.js` | nested `glass.js`, Yaru and stock theme, dark, light, high contrast | dialogs are not blurred: GNOME dims behind them |
+| E2 blur | verified | `ui/backdrop.js` | nested; median 1.68 to 1.89 ms a frame at 1080p, worst frame 13 ms | shows windows and wallpaper only; one monitor and scale 1 tested |
+| E3 adaptive panel | verified | `modules/glass/panel.js` | nested, windows moved by code | drag by pointer not tried |
+| E4 wallpaper accent | verified | `modules/glass/{colors,wallpaper}.js` | nested and `glass.test.js` | 80 MB limit and separate light/dark pictures untested |
+| E5 large text, small screen | verified | | nested 1.5 text at 1280x720 | dark only |
+| E6 consistent components | verified | `ui/tokens.js` | nested, component sheet looked at in three variants | |
 
 ### K · Profiles
 

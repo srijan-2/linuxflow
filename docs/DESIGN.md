@@ -24,7 +24,8 @@ system font.
 ## Classes
 
 `sp-surface`, `sp-surface-raised`, `sp-surface-low`, `sp-title`, `sp-text`, `sp-soft`, `sp-small`, `sp-display`,
-`sp-lume`, `sp-accent`, `sp-separator`, `sp-button`, `sp-row`, `sp-entry`, `sp-chip`, `sp-badge`. Colours only ever come
+`sp-lume`, `sp-accent`, `sp-separator`, `sp-button`, `sp-row`, `sp-entry`, `sp-chip`, `sp-badge`,
+`sp-card` (a filled box on a surface). Colours only ever come
 from these. Layout-only rules (sizes, padding) live in `stylesheet.css` under the module's own prefix, `sp-dock-…`.
 
 ## States

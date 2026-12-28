@@ -28,6 +28,7 @@ done
 
 if [ -n "${SPIKE_HOME:-}" ]; then T=$SPIKE_HOME; else T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fi
 mkdir -p -m 700 "$T/run"
+mkdir -p "$T/Desktop" # the desktop icons extension of MODE=ubuntu wants one
 extensions="$T/data/gnome-shell/extensions"
 mkdir -p "$extensions/runner@spikes" && cp "$here"/runner/* "$extensions/runner@spikes/"
 rm -rf "$extensions"/spaces*

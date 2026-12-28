@@ -52,7 +52,7 @@ export async function run({Main, Shell, Gio, GLib, sleep, log, windows}) {
         }
         await sleep(1500);
     };
-    const ROW = [300, 55]; // first shortcut row, row height
+    const ROW = [244, 55]; // first shortcut row, row height
     const record = async (row, ...keys) => {
         await click(ROW[0] + row * ROW[1]);
         await press(...keys);
