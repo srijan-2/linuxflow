@@ -16,6 +16,7 @@ export class Previews {
     constructor({parent, theme, workspaces, vertical, anchor, away, changed, back}) {
         Object.assign(this, {_workspaces: workspaces, _anchor: anchor, _away: away, _changed: changed, _back: back});
         this.item = null;
+        this.keep = false;
         this._windows = [];
         this.box = new St.BoxLayout({
             style_class: 'sp-surface sp-dock-previews', vertical, reactive: true, track_hover: true, visible: false,
@@ -40,6 +41,11 @@ export class Previews {
         return this.box.hover;
     }
 
+    get focused() {
+        const {key_focus: focus} = global.stage;
+        return !!focus && this.box.contains(focus);
+    }
+
     // windows: Meta.Windows, the most recent first. Without any it closes.
     show(item, windows) {
         if (!windows.length) {
@@ -51,7 +57,8 @@ export class Previews {
         if (same)
             return;
         const from = moving && this.box.get_position();
-        const focused = this.box.contains(global.stage.key_focus);
+        const focused = this.focused || this.keep;
+        this.keep = false;
         this._unfollow();
         this.item = item;
         this._windows = windows;
@@ -82,8 +89,9 @@ export class Previews {
     close() {
         if (!this.item)
             return;
-        if (this.box.contains(global.stage.key_focus))
+        if (this.focused || this.keep)
             this._back(this.item);
+        this.keep = false;
         this._unfollow();
         this.item = null;
         this._windows = [];
@@ -176,7 +184,9 @@ export class Previews {
             close();
             return Clutter.EVENT_STOP;
         });
-        window.connectObject('notify::title', named, this);
+        window.connectObject('notify::title', named, 'unmanaging', () => {
+            this.keep = this.focused; // GNOME is about to give the keyboard to another window; it belongs here
+        }, this);
         return card;
     }
 

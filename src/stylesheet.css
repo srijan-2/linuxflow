@@ -13,3 +13,10 @@
 .sp-flow-caption { spacing: 4px; padding-top: 8px; }
 .sp-flow-where { spacing: 8px; }
 .sp-flow-here { width: 16px; height: 3px; }
+.sp-dock-marks { spacing: 4px; }
+.sp-dock-tip { padding: 4px 12px; }
+.sp-dock-previews { padding: 8px; spacing: 4px; }
+.sp-dock-card { padding: 8px; }
+.sp-dock-column { spacing: 8px; }
+.sp-dock-caption { spacing: 8px; }
+.sp-dock-close { padding: 5px; border-radius: 12px; }

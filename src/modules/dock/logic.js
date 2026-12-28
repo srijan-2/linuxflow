@@ -2,7 +2,7 @@
 // The numbers of the dock. No Shell imports, so it runs under plain gjs.
 
 // Across the bar, from its inner edge to the edge of the screen. Along it, icons have SPACE between them.
-export const INNER = 8, OUTER = 10, GAP = 8;
+export const INNER = 8, OUTER = 12, GAP = 8;
 export const PAD = 6, SPACE = 12, SEPARATOR = 14;
 export const MIN_ICON = 16;
 const REACH = 2.6; // slots to each side that grow with the one under the pointer

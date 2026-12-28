@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // What goes on around the dock: windows that need its space, and the pointer pushing against the screen edge.
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
@@ -44,7 +45,8 @@ export class Edge {
     // line: {x1, y1, x2, y2, directions}, the directions being those that stay open
     constructor(line, pushed) {
         this._pressure = new PressureBarrier(PRESSURE, TIMEOUT, Shell.ActionMode.NORMAL);
-        this._pressure.setEventFilter(event => event.grabbed); // a window is being dragged
+        // not while something is being dragged. (event.grabbed does not tell: on Wayland it is always true.)
+        this._pressure.setEventFilter(() => global.get_pointer()[2] & Clutter.ModifierType.BUTTON1_MASK);
         this._pressure.connect('trigger', pushed);
         this._barrier = new Meta.Barrier({backend: global.backend, ...line});
         this._pressure.addBarrier(this._barrier);

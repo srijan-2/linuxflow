@@ -82,15 +82,18 @@ export class Item extends St.Widget {
         this._tile.set({x: x - rim, y: y - rim, width: S + 2 * rim, height: S + 2 * rim});
         this._picture?.destroy();
         this._picture = this.app?.create_icon_texture(icon * RENDER) ??
-            new St.Icon({icon_name: 'view-app-grid-symbolic', icon_size: icon, style_class: 'sp-text'});
-        const drawn = this.app ? RENDER : 1; // symbolic ones look right at half the size of a coloured icon
-        this._picture.set({x, y, width: S * drawn, height: S * drawn, scale_x: 1 / drawn, scale_y: 1 / drawn});
+            new St.Icon({icon_name: 'view-app-grid-symbolic', icon_size: icon * 1.5, style_class: 'sp-text'}); // look larger than they are
+        const inset = this.app ? 0 : S / 8;
+        this._picture.set({
+            x: x + inset, y: y + inset, width: (S - 2 * inset) * RENDER, height: (S - 2 * inset) * RENDER,
+            scale_x: 1 / RENDER, scale_y: 1 / RENDER,
+        });
         this.button.child.add_child(this._picture);
         this._layProgress();
 
         // the marks lie between the icon and the edge of the bar
         this._marks.vertical = vertical;
-        const thick = DOT * unit, middle = (OUTER * unit - thick) / 2;
+        const thick = DOT * unit, middle = 3 * unit;
         const from = {bottom: y + S + middle, left: x - middle - thick, right: x + S + middle}[side];
         this._strip.set(vertical ? {x: from, y: 0, width: thick, height: slot} : {x: 0, y: from, width: slot, height: thick});
         const long = Math.min(LUME, icon / 2) * unit, thin = 3 * unit;
@@ -125,7 +128,7 @@ export class Item extends St.Widget {
 
     // windows: how many to mark. all: how many the app has anywhere
     update({windows, active, badge, all}) {
-        if (this.launching && all > this._before)
+        if (this.launching && (all > this._before || active && !this.active)) // or its only window was brought here
             this.stopLaunch();
         const dots = Math.min(windows, 3) - (active ? 1 : 0);
         this._dots.forEach((dot, i) => (dot.visible = i < dots));
@@ -167,15 +170,15 @@ export class Item extends St.Widget {
         this._track = null;
         if (value === null || !this._at)
             return;
-        const {base, ink} = this._theme.tokens;
+        const {base, ink, hairline} = this._theme.tokens;
         const u = this._unit, width = this._size - 8 * u;
-        this._track = new St.Widget({
-            style: `background-color: ${rgba(base, 0.9)}; border-radius: 3px;`,
-            x: this._at[0] + 4 * u, y: this._at[1] + this._size - 9 * u, width, height: 6 * u,
+        this._track = new St.Widget({ // lies on any icon, so it brings its own ground
+            style: `background-color: ${rgba(base, 1)}; border-radius: 4px; box-shadow: 0 0 0 1px ${hairline};`,
+            x: this._at[0] + 4 * u, y: this._at[1] + this._size - 12 * u, width, height: 8 * u,
         });
         this._track.add_child(new St.Widget({
             style: `background-color: ${rgba(ink, 1)}; border-radius: 2px;`,
-            x: u, y: u, width: Math.max(4 * u, Math.round((width - 2 * u) * value)), height: 4 * u,
+            x: 2 * u, y: 2 * u, width: Math.max(4 * u, Math.round((width - 4 * u) * value)), height: 4 * u,
         }));
         this.button.child.add_child(this._track);
     }
