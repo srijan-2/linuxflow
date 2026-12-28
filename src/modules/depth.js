@@ -218,17 +218,19 @@ export class Depth {
         return uri && this._gnome.get_enum('picture-options') === ZOOM ? Gio.File.new_for_commandline_arg(uri).get_uri() : null;
     }
 
+    // the pictures for the times of day, {} when not in use
+    get _set() {
+        return this._settings.get_string('light') === 'pictures' ? this._settings.get_value('light-pictures').deepUnpack() : {};
+    }
+
     // {pictures: [a, b], phases: [a, b], t} for a key, or null for GNOME's own
     _look(key) {
         const {from, to, t} = this._light;
-        const mode = this._settings.get_string('light');
-        let uris = [key, key], phases = mode === 'grade' ? [from, to] : ['day', 'day'];
+        let uris = [key, key];
+        const phases = this._settings.get_string('light') === 'grade' ? [from, to] : ['day', 'day'];
         if (key === NORMAL) {
-            uris = [this._normal, this._normal];
-            if (mode === 'pictures') {
-                const set = this._settings.get_value('light-pictures').deepUnpack();
-                uris = [from, to].map((phase, i) => fromSet(set, phase) ?? uris[i]);
-            }
+            const usable = Object.fromEntries(Object.entries(this._set).filter(([, uri]) => this._picture(uri).state !== 'missing'));
+            uris = [from, to].map(phase => fromSet(usable, phase) ?? this._normal);
         }
         const pictures = uris.map(uri => uri && this._picture(uri));
         return pictures.every(p => p?.state === 'ready') ? {pictures, phases, t} : null;
@@ -246,17 +248,16 @@ export class Depth {
         const all = Array.from({length: manager.n_workspaces}, (_, i) => this._keyOf(manager.get_workspace_by_index(i)));
         const near = new Set([NORMAL, ...all.slice(Math.max(0, active - 1), active + 2)]);
         const keys = new Set([NORMAL, ...all]);
-        const uris = new Set(Object.values(this._wallpapers));
+        // unusable ones too: forgotten, they would be tried again and again
+        const uris = new Set([...Object.values(this._wallpapers), ...Object.values(this._set), this._normal]);
         const depths = new Set();
         for (const key of keys) {
             const look = this._look(key);
-            look?.pictures.forEach(p => uris.add(p.uri));
             this._stage(key, look, near.has(key));
             const [a, b] = look?.pictures ?? [];
             if (near.has(key) && a === b && a?.depth)
                 depths.add(a.depth);
         }
-        uris.add(this._normal);
         this._pictures.keepOnly(uris);
         this._keep(this._backdrops, keys, backdrop => this._retire(backdrop.destroy()));
         this._keep(this._depths, depths);

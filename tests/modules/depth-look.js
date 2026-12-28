@@ -82,14 +82,16 @@ export async function run({openWindow, windows}) {
             await pointer.move(1800, 800, 60);
         }));
         all.push(await line('switch', async () => {
-            await go(1);
-            await go(0);
+            for (let i = 0; i < 4; i++)
+                await go(1 - i % 2);
         }));
         all.push(await line('overview', async () => {
-            Main.overview.show();
-            await sleep(700);
-            Main.overview.hide();
-            await sleep(700);
+            for (let i = 0; i < 4; i++) {
+                Main.overview.show();
+                await sleep(700);
+                Main.overview.hide();
+                await sleep(700);
+            }
         }));
         return Math.max(...all);
     };
@@ -181,32 +183,4 @@ export async function run({openWindow, windows}) {
     await shot('depth-cards-night');
     Main.overview.hide();
     await sleep(500);
-
-    Gio.Subprocess.new(['dbus-update-activation-environment', 'WAYLAND_DISPLAY=spikes-0', 'GDK_BACKEND=wayland'],
-        Gio.SubprocessFlags.NONE).wait(null);
-    settings.set_string('light', 'pictures');
-    settings.set_value('light-pictures', new GLib.Variant('a{ss}', {day: TEN[5], night: 'file:///gone/night.jpg'}));
-    Main.extensionManager.openExtensionPrefs(ext.uuid, '', {});
-    const prefs = () => windows().find(w => w.wm_class?.includes('Extensions') || w.title === 'Spaces');
-    if (!await until(prefs, 30000)) {
-        check('preferences open', false, windows().map(w => `${w.title} ${w.wm_class}`));
-        return;
-    }
-    await sleep(2500);
-    prefs().move_resize_frame(true, 560, 40, 800, 1000);
-    Main.activateWindow(prefs());
-    await sleep(800);
-    const {x, y, width} = prefs().get_frame_rect();
-    await pointer.click(x + width / 2 + 60, y + 25); // the second tab
-    await sleep(1000);
-    await shot('depth-prefs-modules');
-    for (const name of ['depth-prefs', 'depth-prefs-end']) {
-        // the button of the module's row, then to the end of its page
-        if (name === 'depth-prefs')
-            await pointer.click(x + width - 145, y + 175);
-        else
-            await press(Clutter.KEY_End);
-        await sleep(2500);
-        await shot(name);
-    }
 }

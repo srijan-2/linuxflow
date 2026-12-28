@@ -264,6 +264,16 @@ export async function run({openWindow, windows}) {
     await sleep(100);
     await settled();
     check('a set of pictures by time', await until(() => shows(desktop(), '') && depth._look('').pictures[0].uri === NUMBAT, 5000));
+    settings.set_value('light-pictures', new GLib.Variant('a{ss}', {day: CLOUDS, night: 'file:///gone/night.jpg'}));
+    check('a missing one is replaced by the one before', await until(() => shows(desktop(), '') && depth._look('')?.pictures[0].uri === CLOUDS, 5000));
+    let syncs = 0;
+    depth._sync = function () {
+        syncs++;
+        Object.getPrototypeOf(this)._sync.call(this);
+    };
+    await sleep(1000);
+    delete depth._sync;
+    check('and not tried again and again', syncs < 3, syncs);
     settings.set_string('light', 'off');
     check('off: GNOME’s wallpaper', await until(() => shows(desktop(), 'stock') && !depth._due, 3000));
 
