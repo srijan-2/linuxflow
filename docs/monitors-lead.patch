@@ -1,0 +1,226 @@
+diff --git a/src/extension.js b/src/extension.js
+index 5680c3a..f2510f1 100644
+--- a/src/extension.js
++++ b/src/extension.js
+@@ -83,7 +83,11 @@ export default class SpacesExtension extends Extension {
+             shelf: this._shelf,
+             module: name => this._modules.get(name),
+         });
+-        this._session.homeOf = workspace => this._modules.get('flow')?.homeOf(workspace) ?? workspace;
++        this._session.homeOf = (workspace, window) => {
++            const seen = window && this._modules.get('monitors')?.homeOf(window) || workspace;
++            return this._modules.get('flow')?.homeOf(seen) ?? seen;
++        };
++        this._session.placeFor = (workspace, monitor) => this._modules.get('monitors')?.realOn(monitor, workspace) ?? workspace;
+         this._modules.start();
+ 
+         this._settings.connectObject('changed::manage-workspaces', () => {
+diff --git a/src/modules/flow.js b/src/modules/flow.js
+index 506dc40..6301845 100644
+--- a/src/modules/flow.js
++++ b/src/modules/flow.js
+@@ -29,7 +29,7 @@ export class Flow {
+         this._recent.enable();
+ 
+         const make = {
+-            'edge-drag': () => new EdgeDrag(workspaces),
++            'edge-drag': () => new EdgeDrag(workspaces, () => this._context.module('monitors')),
+             'workspace-search': () => new WorkspaceSearch(workspaces),
+             'assign-apps': () => new Assign(this._context, settings, w => this.homeOf(w)),
+             'fullscreen-workspaces': () => new FullscreenWorkspaces(this._context, settings),
+diff --git a/src/modules/flow/edge.js b/src/modules/flow/edge.js
+index 0922625..daa4c38 100644
+--- a/src/modules/flow/edge.js
++++ b/src/modules/flow/edge.js
+@@ -17,8 +17,10 @@ const REPEAT = 1100; // and before each one after that: long enough to see where
+ const TRACK = {width: 12, height: 220};
+ 
+ export class EdgeDrag {
+-    constructor(workspaces) {
++    // monitors(): the module that gives every monitor a workspace of its own, or null
++    constructor(workspaces, monitors) {
+         this._workspaces = workspaces;
++        this._monitors = monitors;
+     }
+ 
+     enable() {
+@@ -48,7 +50,7 @@ export class EdgeDrag {
+         this._cancel();
+     }
+ 
+-    // -> {direction, monitor, y} at an end of the desktop, else null
++    // -> {direction, index, monitor, y} at an end of the desktop, else null
+     _edge() {
+         const [x, y] = global.get_pointer();
+         const index = global.display.get_current_monitor();
+@@ -56,12 +58,12 @@ export class EdgeDrag {
+         const direction = !monitor ? null : x <= monitor.x ? 'LEFT' : x >= monitor.x + monitor.width - 1 ? 'RIGHT' : null;
+         if (!direction || global.display.get_monitor_neighbor_index(index, Meta.DisplayDirection[direction]) >= 0)
+             return null;
+-        return {direction, monitor, y};
++        return {direction, index, monitor, y};
+     }
+ 
+     _moved(hold) {
+         const edge = this._edge();
+-        const active = global.workspace_manager.get_active_workspace();
++        const active = edge && this._shownOn(edge.index);
+         const target = edge && active.get_neighbor(Meta.MotionDirection[edge.direction]);
+         if (!target || target === active) {
+             this._cancel();
+@@ -73,16 +75,26 @@ export class EdgeDrag {
+         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, hold, () => {
+             this._timer = 0;
+             this._cancel();
+-            this._go(edge.direction);
++            this._go(edge);
+             return GLib.SOURCE_REMOVE;
+         });
+     }
+ 
+-    _go(direction) {
+-        const active = global.workspace_manager.get_active_workspace();
++    _shownOn(index) {
++        return this._monitors()?.shownOn(index) ?? global.workspace_manager.get_active_workspace();
++    }
++
++    _go({direction, index}) {
++        const active = this._shownOn(index);
+         const target = active.get_neighbor(Meta.MotionDirection[direction]);
+         if (target === active)
+             return;
++        const monitors = this._monitors();
++        if (monitors && !monitors.isMain(index)) {
++            monitors.switchTo(index, target, this._window);
++            this._moved(REPEAT);
++            return;
++        }
+         // Mutter takes the window being dragged along to the new workspace, and the drag goes on.
+         // This keeps it under the pointer in GNOME's animation instead of sliding with the old workspace.
+         if (Main.wm._workspaceAnimation)
+diff --git a/src/modules/flow/fullscreen.js b/src/modules/flow/fullscreen.js
+index 6ca2151..fcd054d 100644
+--- a/src/modules/flow/fullscreen.js
++++ b/src/modules/flow/fullscreen.js
+@@ -14,7 +14,8 @@ const SETTLE = 400; // ms: GNOME's own animation is over, and a video toggled by
+ const MAX_WORKSPACES = 36; // Mutter's limit
+ 
+ export class FullscreenWorkspaces {
+-    constructor({workspaces, session}, settings) {
++    constructor({workspaces, session, module}, settings) {
++        this._module = module;
+         this._workspaces = workspaces;
+         this._session = session;
+         this._settings = settings;
+@@ -118,7 +119,7 @@ export class FullscreenWorkspaces {
+         const from = window.get_workspace();
+         if (!ws.active || ws.count >= MAX_WORKSPACES || this._session.running || !from ||
+             window.window_type !== Meta.WindowType.NORMAL || window.get_transient_for() ||
+-            window.is_on_all_workspaces() || !window.get_frame_rect().width)
++            window.is_on_all_workspaces() || !window.get_frame_rect().width || this._elsewhere(window))
+             return;
+         const origin = this.homeOf(from);
+         const own = global.workspace_manager.append_new_workspace(false, global.get_current_time());
+@@ -129,6 +130,11 @@ export class FullscreenWorkspaces {
+         this._take(window, from, own);
+     }
+ 
++    // shortcut: not on a second monitor with a workspace of its own, until temporary workspaces know about monitors
++    _elsewhere(window) {
++        return !(this._module('monitors')?.isMain(window.get_monitor()) ?? true);
++    }
++
+     // window: the one to bring home, null if it is gone
+     _close(record, window) {
+         this._records.splice(this._records.indexOf(record), 1);
+diff --git a/src/restore.js b/src/restore.js
+index d9bb516..1118134 100644
+--- a/src/restore.js
++++ b/src/restore.js
+@@ -1,10 +1,11 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ // Usage: gjs -m restore.js <compiled-schema-dir>   (used by uninstall.sh; works without the Shell)
+ import Gio from 'gi://Gio';
++import {giveBack} from './modules/monitors/setting.js';
+ import {restore} from './ownership.js';
+ 
+ const source = Gio.SettingsSchemaSource.new_from_directory(
+     ARGV[0], Gio.SettingsSchemaSource.get_default(), false);
+-restore(new Gio.Settings({
+-    settings_schema: source.lookup('org.gnome.shell.extensions.spaces', false),
+-}));
++const settings = id => new Gio.Settings({settings_schema: source.lookup(id, false)});
++restore(settings('org.gnome.shell.extensions.spaces'));
++giveBack(settings('org.gnome.shell.extensions.spaces.monitors'));
+diff --git a/src/session.js b/src/session.js
+index 744df35..f889560 100644
+--- a/src/session.js
++++ b/src/session.js
+@@ -41,7 +41,10 @@ export class Session {
+         this.running = false;
+         this.name = ''; // of the profile being restored
+         this.parked = null; // {windows, workspace (name)} moved out of the way by the last restore
+-        this.homeOf = workspace => workspace; // the lasting workspace behind a temporary one; see modules/flow/fullscreen.js
++        // the lasting workspace behind a temporary one (modules/flow/fullscreen.js), and with a window, the one it is
++        // shown on (modules/monitors.js); and the other way round
++        this.homeOf = workspace => workspace;
++        this.placeFor = workspace => workspace;
+     }
+ 
+     destroy() {
+@@ -141,7 +144,7 @@ export class Session {
+         const screens = this._screens.list();
+         const lasting = allWorkspaces().filter(workspace => this.homeOf(workspace) === workspace);
+         const windows = open.map(({window, app}) => ({
+-            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace())),
++            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace(), window)),
+         }));
+         this._store.write(id, {
+             version: 2,
+@@ -365,7 +368,8 @@ export class Session {
+         }
+         const place = findPlace(saved, this._screens.list());
+         // a fullscreen window on its temporary workspace is where it belongs
+-        const workspace = this.homeOf(window.get_workspace()) === item.workspace ? window.get_workspace() : item.workspace;
++        const right = window.get_monitor() === place.monitor && this.homeOf(window.get_workspace(), window) === item.workspace;
++        const workspace = right ? window.get_workspace() : this.placeFor(item.workspace, place.monitor);
+         const gone = !allWorkspaces().includes(workspace);
+         const off = gone ? ['workspace'] : differences(window, saved, workspace, place);
+         if (off.length && !gone && tries) {
+diff --git a/tests/enabled-state.js b/tests/enabled-state.js
+index 60d7030..2a76a5b 100644
+--- a/tests/enabled-state.js
++++ b/tests/enabled-state.js
+@@ -3,5 +3,7 @@ import Gio from 'gi://Gio';
+ 
+ const [dir] = ARGV;
+ const {takeOver} = await import(`file://${dir}/ownership.js`);
++const monitors = await import(`file://${dir}/modules/monitors/setting.js`);
+ const source = Gio.SettingsSchemaSource.new_from_directory(`${dir}/schemas`, Gio.SettingsSchemaSource.get_default(), false);
+ takeOver(new Gio.Settings({settings_schema: source.lookup('org.gnome.shell.extensions.spaces', false)}), 7);
++monitors.takeOver(new Gio.Settings({settings_schema: source.lookup('org.gnome.shell.extensions.spaces.monitors', false)}));
+diff --git a/tests/install.test.sh b/tests/install.test.sh
+index 5ffb21e..0d6fab9 100755
+--- a/tests/install.test.sh
++++ b/tests/install.test.sh
+@@ -9,6 +9,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
+   dbus-run-session -- sh -euc '
+     ext=$XDG_DATA_HOME/gnome-shell/extensions/spaces@antimatter-labs
+     gsettings set org.gnome.mutter dynamic-workspaces true   # as on Ubuntu; not the default in this bare session
++    gsettings set org.gnome.mutter workspaces-only-on-primary true
+     gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
+     "$ROOT/install.sh" >/dev/null
+     for f in metadata.json extension.js ownership.js restore.js prefs.js model.js workspaces.js indicator.js shelf.js layout.js session.js report.js LICENSE stylesheet.css schemas/gschemas.compiled; do
+@@ -33,10 +34,12 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
+     gjs -m "$ROOT/tests/enabled-state.js" "$ext"
+     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
+     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
++    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = false
+ 
+     "$ROOT/uninstall.sh" >/dev/null
+     test ! -e "$ext" && test ! -e "$lock" && echo "ok   extension removed"
+     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
++    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = true
+     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
+     echo "ok   settings restored without a running Shell"
+     "$ROOT/uninstall.sh" >/dev/null && echo "ok   uninstall twice"
