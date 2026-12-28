@@ -99,7 +99,7 @@ when the module is switched off. Missing, `{"version": 1}` or another version: s
 |---|---|
 | `version` | 1 |
 | `picture` | path of the original picture |
-| `files` | two paths to draw, the picture in the current light; both the same outside transitions |
+| `files` | two paths to draw, the picture in the current light; both the same outside transitions. By day the original file itself, so of any size: place it like the cut-out below |
 | `blend` | 0..1, how much of the second is mixed over the first |
 | `depth` | folder with the files below, or `null` |
 
@@ -140,6 +140,7 @@ pixel: `x = (W - w) / 2`, `y = (H - h) / 2`. The colours are those of the day; d
   other styles are shown by GNOME as always, without them.
 - A per-workspace file that is replaced under the same name is noticed at the next login or unlock.
 - A workspace jumped to from far away starts with its small picture and sharpens when the file is loaded.
+- Turning “workspaces on all displays” on or off takes effect at the next workspace switch.
 - Monitors of different sizes share one set of files, made for the largest.
 - Pointer movement over a window is followed too; the wallpaper around it moves.
 

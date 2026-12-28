@@ -180,9 +180,21 @@ export async function run({openWindow, windows}) {
         shows(slides[1]._bgManager.backgroundActor, TREE), slides.length);
     await until(() => !Main.wm._workspaceAnimation._switchData, 3000);
     check('then the desktop has it', shows(desktop(), TREE));
-    if (!single)
-        check('and so has the other monitor, or GNOME’s if only one switches', shows(desktop(1 - primary),
-            Meta.prefs_get_workspaces_only_on_primary() ? 'stock' : TREE));
+    if (!single) {
+        check('the other monitor does not switch and keeps GNOME’s', shows(desktop(1 - primary), 'stock'));
+        const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+        mutter.set_boolean('workspaces-only-on-primary', false);
+        for (const [i, uri] of [[0, 'stock'], [1, TREE]]) {
+            ws.workspace(i).activate(global.get_current_time());
+            await until(() => !Main.wm._workspaceAnimation._switchData, 3000);
+            check(`both monitors switch together: ${i}`, await until(() => shows(desktop(primary), uri) && shows(desktop(1 - primary), uri), 3000));
+        }
+        mutter.reset('workspaces-only-on-primary');
+        ws.workspace(0).activate(global.get_current_time());
+        await sleep(600);
+        ws.workspace(1).activate(global.get_current_time());
+        await sleep(600);
+    }
     await until(() => loaded().length === 2, 3000);
     check('two neighbours are loaded, far ones small', loaded().length === 2, loaded());
 
