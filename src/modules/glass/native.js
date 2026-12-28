@@ -187,8 +187,9 @@ ${pressable('.list-search-result, .grid-search-result, .search-provider-icon', o
 `;
 }
 
-// clear: {ink: [r, g, b], tint: 'rgba(…)'} while nothing is behind the panel, or null when it is always solid
-export function panel(t, o, clear) {
+// ink: [r, g, b] of the text while the panel is clear, or null when it is always solid
+// painted: AdaptivePanel paints the background
+export function panel(t, o, ink, painted) {
     const states = (where, ink) => {
         const at = (selector, states) => states.map(s => `${where} ${selector[0]}${s}${selector[1]}`).join(', ');
         const text = rgba(ink, 1);
@@ -206,11 +207,11 @@ ${at(s, [':active', ':checked'])} { ${wash(0.2)} }`).join('\n')}`;
         .map(([name, colour]) => ['', ':hover', ':focus', ':active', ':checked'].map(s => `#panel .panel-button${name}${s}`).join(', ') +
             ` { color: #ffffff; box-shadow: inset 0 0 0 100px ${colour}; }`).join('\n');
     return `
-#panel { background-color: ${t.solid}; box-shadow: inset 0 -1px 0 0 ${t.hairline}; transition-duration: 200ms; }
+#panel { background-color: ${painted ? 'transparent' : t.solid}; box-shadow: inset 0 -1px 0 0 ${t.hairline}; }
 #panel .privacy-indicator { color: ${rgba(legible([249, 155, 17], t.worst), 1)}; }
 ${states('#panel', t.ink)}
-${clear ? `#panel.sp-panel-clear { background-color: ${clear.tint}; box-shadow: none; }
-${states('#panel.sp-panel-clear', clear.ink)}` : ''}
+${ink ? `#panel.sp-panel-clear { box-shadow: none; }
+${states('#panel.sp-panel-clear', ink)}` : ''}
 #panel:overview { background-color: transparent; box-shadow: none; }
 ${states('#panel:overview', o.ink)}
 ${warnings}

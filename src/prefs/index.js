@@ -3,9 +3,11 @@
 // fill() adds Adw.PreferencesGroups to the module's own page; leave it out if there is nothing to set.
 
 import * as Command from './command.js';
+import {flow} from './flow.js';
 import * as Glass from './glass.js';
 
 export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
+    flow,
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
 };

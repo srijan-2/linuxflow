@@ -59,7 +59,7 @@ export class Wallpaper {
             e => {
                 if (cancellable.is_cancelled())
                     return;
-                console.log(`Spaces: no colours from the wallpaper: ${e.message}`);
+                console.log(`Spaces: no colours from the wallpaper (${e.name ?? 'error'} ${e.code ?? ''})`); // the message has the file name in it
                 this._changed(null);
             });
     }

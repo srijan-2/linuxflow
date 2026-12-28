@@ -9,8 +9,18 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {check, env, press, shot, sleep, SPACES, spaces, toggle, until} from '../harness/lib.js';
 
 // GNOME fills its app grid once, whenever it finds the time, so that does not count
-const count = actor => actor === Main.overview._overview.controls.appDisplay ? 0
-    : 1 + actor.get_children().reduce((n, c) => n + count(c), 0);
+// GNOME leaves closed apps in its hidden dash until it is looked at. Taken now, because Ubuntu Dock puts its own in place.
+const dash = Main.overview.dash;
+
+// -> Map of place in the tree -> how many actors are there
+function tally(actor, path = '', out = new Map()) {
+    if (actor === Main.overview._overview.controls.appDisplay)
+        return out;
+    const here = `${path}/${actor.constructor.name}.${actor.style_class ?? ''}`;
+    out.set(here, (out.get(here) ?? 0) + 1);
+    actor.get_children().forEach(child => tally(child, here, out));
+    return out;
+}
 
 export async function run({openWindow, windows}) {
     for (const id of env('EXTRA'))
@@ -24,9 +34,12 @@ export async function run({openWindow, windows}) {
     const left = [];
     for (const round of [1, 2]) {
         await use(names, `${label}, round ${round}`, openWindow, windows);
-        left.push([count(Main.uiGroup), St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().length]);
+        left.push([tally(Main.uiGroup), St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().length]);
     }
-    check('no actors left behind', left[1][0] <= left[0][0], `${left[0][0]} -> ${left[1][0]}`);
+    const [before, after] = left.map(([places]) => [...places.values()].reduce((a, b) => a + b));
+    const grown = [...left[1][0]].filter(([place, n]) => n > (left[0][0].get(place) ?? 0))
+        .map(([place, n]) => `${left[0][0].get(place) ?? 0}->${n} ${place.split('/').slice(-4).join('/')}`);
+    check('no actors left behind', after <= before, `${before} -> ${after}: ${grown.slice(0, 12).join('  ')}`);
     check('no stylesheets left behind', left[1][1] === left[0][1], `${left[0][1]} -> ${left[1][1]}`);
 }
 
@@ -70,5 +83,6 @@ async function use(names, label, openWindow, windows) {
     windows().forEach(win => win.delete(global.get_current_time()));
     await until(() => !windows().length);
     await toggle(SPACES, false);
+    dash._redisplay();
     await sleep(1500);
 }

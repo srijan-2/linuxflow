@@ -83,6 +83,7 @@ export default class SpacesExtension extends Extension {
             shelf: this._shelf,
             module: name => this._modules.get(name),
         });
+        this._session.homeOf = workspace => this._modules.get('flow')?.homeOf(workspace) ?? workspace;
         this._modules.start();
 
         this._settings.connectObject('changed::manage-workspaces', () => {

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.flow" path="/org/gnome/shell/extensions/spaces/flow/">
+    <key name="edge-drag" type="b">
+      <default>true</default>
+      <summary>Holding a dragged window at the left or right screen edge switches workspace</summary>
+    </key>
+    <key name="workspace-search" type="b">
+      <default>true</default>
+      <summary>Offer workspaces in the search of the overview</summary>
+    </key>
+    <key name="assign-apps" type="b">
+      <default>true</default>
+      <summary>Open new windows of assigned apps on their workspace</summary>
+    </key>
+    <key name="assign-follow" type="b">
+      <default>true</default>
+      <summary>Switch to the workspace an assigned window opens on</summary>
+    </key>
+    <key name="assignments" type="a{ss}">
+      <default>{}</default>
+      <summary>App id to workspace id</summary>
+    </key>
+    <key name="fullscreen-workspaces" type="b">
+      <default>false</default>
+      <summary>Give a fullscreen window a workspace of its own</summary>
+    </key>
+    <key name="temporary-workspaces" type="a(sst)">
+      <default>[]</default>
+      <summary>Workspaces made for fullscreen windows: workspace id, the one the window came from, window id</summary>
+    </key>
+    <key name="recent-order" type="b">
+      <default>false</default>
+      <summary>Move a workspace to the front after using it for a few seconds</summary>
+    </key>
+    <key name="recent-workspace" type="as">
+      <default>[]</default>
+      <summary>Go to the previous workspace and back</summary>
+    </key>
+    <key name="app-overview" type="as">
+      <default>[]</default>
+      <summary>Show all windows of the focused app</summary>
+    </key>
+    <key name="assign-app" type="as">
+      <default>[]</default>
+      <summary>Assign the focused app to the current workspace, or take that back</summary>
+    </key>
+    <key name="toggle-sticky" type="as">
+      <default>[]</default>
+      <summary>Pin the focused window to all workspaces, or take that back</summary>
+    </key>
+  </schema>
+</schemalist>
