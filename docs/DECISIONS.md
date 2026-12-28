@@ -4,6 +4,7 @@ Newest first. Earlier ones are in `phase0-report.md` and the `m*-results.md` fil
 
 | Date | Decision | Why | Cost |
 |---|---|---|---|
+| 2026-12-28 | One local depth model (Depth-Anything-V2-Small, quantised ONNX, 27 MB, Apache-2.0) for both layering and parallax | Tried on six stock pictures: clean silhouettes on photos and illustrations, 2.1-4.0 s once per picture on this CPU. U2-Net-p (0.4-0.7 s) missed or mangled the subject on three of six | Needs Python with onnxruntime and about 1.5 GB of memory for a few seconds; optional, everything works flat without it |
 | 2026-12-28 | Lock screen code in a second, small extension | GNOME itself guarantees that nothing else of Spaces runs while locked | Two things to install; the installer handles it |
 | 2026-12-28 | Modules inside one extension, each with its own switch, schema and page | Shared look and workspace ids, one install | A crash in native code affects all; hence the crash guard |
 | 2026-12-28 | Every new module is off after an update | An update must not change a desktop that works | Has to be discovered in preferences |
