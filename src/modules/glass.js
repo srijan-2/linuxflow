@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {SwitcherPopup} from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
 import {asset, Sheet} from '../ui/theme.js';
-import {rgba, toHex, tokens} from '../ui/tokens.js';
+import {toHex, tokens} from '../ui/tokens.js';
 import {panelInk, pickAccent} from './glass/colors.js';
 import {panel, pictures, surfaces} from './glass/native.js';
 import {AdaptivePanel} from './glass/panel.js';
@@ -84,8 +84,11 @@ export class Glass {
                 files[name] = asset(`${name}-${toHex(t.accent).slice(1)}-${toHex(t.ink).slice(1)}.svg`, svg);
             css += surfaces(t, o, files);
         }
+        const clear = this._panel ? this._clearPanel(t) : null;
         if (this._panel || css)
-            css += panel(t, o, this._panel ? this._clearPanel(t) : null);
+            css += panel(t, o, clear?.ink ?? null, !!this._panel);
+        const solid = [t.base, Math.max(t.alpha, 0.94)];
+        this._panel?.setColours(solid, clear?.background ?? solid);
         if (css === this._css)
             return;
         this._css = css;
@@ -102,11 +105,11 @@ export class Glass {
         if (t.highContrast)
             return null;
         if (!this._picture)
-            return {ink: t.ink, tint: t.surface}; // nobody knows what is behind it
+            return {ink: t.ink, background: [t.base, t.alpha]}; // nobody knows what is behind it
         const {width, height} = Main.layoutManager.primaryMonitor;
         const {dark, tint} = panelInk(this._picture, {width, height, panel: Main.panel.height}, t.dark);
         const {ink, base} = tokens({dark});
-        return {ink, tint: rgba(base, tint)};
+        return {ink, background: [base, tint]};
     }
 
     // Menus, switchers, banners and volume displays come and go, so each gets its backdrop when it opens.
