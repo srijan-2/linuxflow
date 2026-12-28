@@ -74,7 +74,7 @@ export function surfaces(t, o, files) {
 .check-box:focus StBin { background-image: ${url('boxOffFocus')}; }
 .check-box:checked StBin { background-image: ${url('boxOn')}; }
 .check-box:focus:checked StBin { background-image: ${url('boxOnFocus')}; }
-.slider { color: ${t.text}; -barlevel-height: 4px; -barlevel-background-color: ${t.fillPressed}; -barlevel-active-background-color: ${accent}; }
+.slider { color: ${t.dark ? t.text : '#ffffff'}; -slider-handle-border-width: 1px; -slider-handle-border-color: ${t.dark ? 'transparent' : t.textOff}; -barlevel-height: 4px; -barlevel-background-color: ${t.fillPressed}; -barlevel-active-background-color: ${accent}; }
 
 /* buttons */
 .button, .modal-dialog-linked-button { border-radius: ${RADIUS.m}px; }
@@ -182,6 +182,7 @@ ${pressable('.list-search-result, .grid-search-result, .search-provider-icon', o
 
 /* GNOME's accent, where it marks the active thing */
 .workspace-thumbnail-indicator { border-color: ${rgba(o.accent, 1)}; }
+#dash .dash-item-container .app-grid-running-dot, .app-well-app-running-dot { background-color: ${rgba(o.accent, 1)}; }
 .tile-preview { background-color: ${rgba(t.accent, 0.25)}; border: 1px solid ${accent}; }
 `;
 }
