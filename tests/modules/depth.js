@@ -186,17 +186,26 @@ export async function run({openWindow, windows}) {
     await until(() => loaded().length === 2, 3000);
     check('two neighbours are loaded, far ones small', loaded().length === 2, loaded());
 
+    const viewsNow = () => Main.overview._overview.controls._workspacesDisplay._workspacesViews.find(v => v._workspaces)?._workspaces;
+    let firstFrame = null;
+    const painted = global.stage.connect('before-paint', () => {
+        const active = viewsNow()?.[1];
+        if (active)
+            firstFrame ??= shows(active._background._bgManager.backgroundActor, TREE);
+    });
     Main.overview.show();
     await until(() => !Main.overview.animationInProgress, 3000);
     await sleep(500);
-    const views = Main.overview._overview.controls._workspacesDisplay._workspacesViews.find(v => v._workspaces)._workspaces;
+    global.stage.disconnect(painted);
+    check('right from the first frame of the overview', firstFrame === true, firstFrame);
+    const views = viewsNow();
     const expected = ['stock', TREE, NUMBAT, CLOUDS, 'stock'];
     check('the overview shows each workspace with its own', views.length === 5 &&
         views.every((v, i) => shows(v._background._bgManager.backgroundActor, expected[i])));
     const strip = Main.overview._overview.controls._thumbnailsBox;
     check('and so do the cards', strip._thumbnails.length === 5 && strip._thumbnails.every(t =>
         depth._cards.get(t)?.visible && depth._cards.get(t).get_first_child().content));
-    check('at rest in the overview', !depth._camera.moving && effects().every(e => !e.enabled));
+    check('at rest in the overview', !depth._camera.moving && !effects().length);
     await shot(`depth-overview-${m.width}`);
     ext._settings.set_boolean('module-depth', false); // in the middle of it all
     await sleep(200);

@@ -39,10 +39,13 @@ cogl_color_out = texture2D(cogl_sampler0, (p + reach * (z - 0.5)) * frame.zw + f
 
 export const ParallaxEffect = GObject.registerClass(
 class SpacesParallaxEffect extends Shell.GLSLEffect {
-    _init(depth) {
+    _init() {
         super._init({enabled: false});
-        this._depth = depth;
         this._camera = [0, 0, 1];
+    }
+
+    set depth(map) {
+        this._depth = map;
     }
 
     vfunc_build_pipeline() {

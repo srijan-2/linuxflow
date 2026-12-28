@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {check, film, frameTimes, log, mock, OUT, pointer, press, shot, sleep, spaces, toggle, until} from '../harness/lib.js';
+import {check, film, log, mock, OUT, pointer, press, shot, sleep, spaces, toggle, until} from '../harness/lib.js';
 
 const SHARED = '/usr/share/backgrounds';
 const TOOLS = `${GLib.get_user_data_dir()}/spaces/depth`;
@@ -64,30 +64,40 @@ export async function run({openWindow, windows}) {
     await go(0);
     const measure = async label => {
         const line = async (what, action) => {
-            const {frames, median, p95, max} = await frameTimes(action);
-            log(`${label}, ${what}: ${frames} frames, ${[median, p95, max].map(v => v.toFixed(1)).join(' / ')} ms (median, 95 %, longest)`);
-            return p95;
+            // not frameTimes(): its gaps also hold the time in which nothing moved
+            let begin = 0;
+            const costs = [];
+            const stage = [global.stage.connect('before-update', () => (begin = GLib.get_monotonic_time())),
+                global.stage.connect('after-update', () => costs.push((GLib.get_monotonic_time() - begin) / 1000))];
+            await action();
+            stage.forEach(id => global.stage.disconnect(id));
+            costs.sort((a, b) => a - b);
+            const share = q => costs[Math.min(costs.length - 1, Math.floor(q * costs.length))];
+            log(`${label}, ${what}: ${costs.length} frames, ${[0.5, 0.95, 1].map(q => share(q).toFixed(1)).join(' / ')} ms (median, 95 %, longest)`);
+            return share(0.95);
         };
-        await line('pointer', async () => {
+        const all = [];
+        all.push(await line('pointer', async () => {
             await pointer.move(100, 300, 30);
             await pointer.move(1800, 800, 60);
-        });
-        await line('switch', async () => {
+        }));
+        all.push(await line('switch', async () => {
             await go(1);
             await go(0);
-        });
-        return line('overview', async () => {
+        }));
+        all.push(await line('overview', async () => {
             Main.overview.show();
             await sleep(700);
             Main.overview.hide();
             await sleep(700);
-        });
+        }));
+        return Math.max(...all);
     };
     await measure('without Depth');
     log('memory without Depth:', memory());
 
     ext._settings.set_boolean('module-depth', true);
-    const depth = ext._modules.get('depth');
+    let depth = ext._modules.get('depth');
     const settings = depth._settings;
     const pictures = () => [...depth._pictures._all.values()];
     const settled = () => until(() => pictures().every(p => p.state !== 'loading' && (!real || p.depth)) && !depth._idle, 200000);
@@ -96,7 +106,8 @@ export async function run({openWindow, windows}) {
     check('all ten are ready', await settled());
     await sleep(1000);
     log('memory with ten wallpapers, three loaded:', memory());
-    check('under 8 ms per frame', await measure('with Depth') < 8);
+    const cost = await measure('with Depth');
+    check('95 % of all frames take less than 8 ms', cost < 8, cost);
     for (let i = 0; i < 10; i++) {
         await go(i);
         await sleep(400);
@@ -123,6 +134,11 @@ export async function run({openWindow, windows}) {
         }
     }
     settings.reset('amplitude');
+    await toggle('ding@rastersoft.com', false); // GNOME restarts every extension after it, Spaces too
+    await until(() => ext._modules?.get('depth'));
+    depth = ext._modules.get('depth');
+    await settled();
+    await sleep(1000);
     settings.set_boolean('drift', true);
     await go(1);
     await film('depth-drift', () => {}, {slow: 1, ms: 8000});
@@ -131,7 +147,21 @@ export async function run({openWindow, windows}) {
     openWindow('A window');
     await until(() => windows().some(w => w.title === 'A window'));
     await sleep(700);
-    await film('depth-switch', () => press(Clutter.KEY_Super_L, Clutter.KEY_Page_Down), {slow: 100, ms: 300});
+    // stopped half way, one after the other: a film misses most of it because timelines run fast here
+    press(Clutter.KEY_Super_L, Clutter.KEY_Page_Down);
+    await until(() => Main.wm._workspaceAnimation._switchData?.monitors[0].get_transition('progress'), 1000);
+    const [slide] = Main.wm._workspaceAnimation._switchData.monitors;
+    const transition = slide.get_transition('progress');
+    transition.pause();
+    const start = slide.progress;
+    for (const part of [0, 35, 70, 100]) {
+        slide.progress = Math.round(start) + part / 100;
+        await sleep(200);
+        await shot(`depth-switch-${part}`);
+    }
+    transition.start();
+    await until(() => !Main.wm._workspaceAnimation._switchData, 5000);
+    await shot('depth-switch-done');
     await go(1);
     await film('depth-overview', () => Main.overview.show(), {slow: 100, ms: 300});
     await shot('depth-cards');
@@ -158,7 +188,7 @@ export async function run({openWindow, windows}) {
     settings.set_value('light-pictures', new GLib.Variant('a{ss}', {day: TEN[5], night: 'file:///gone/night.jpg'}));
     Main.extensionManager.openExtensionPrefs(ext.uuid, '', {});
     const prefs = () => windows().find(w => w.wm_class?.includes('Extensions') || w.title === 'Spaces');
-    if (!await until(prefs)) {
+    if (!await until(prefs, 30000)) {
         check('preferences open', false, windows().map(w => `${w.title} ${w.wm_class}`));
         return;
     }

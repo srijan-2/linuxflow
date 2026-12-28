@@ -41,6 +41,7 @@ export class Depth {
         this._contents = new Map(); // file -> Clutter.Image for cards, or null while it loads
         this._retired = []; // Meta.Backgrounds no actor shows any more
         this._fading = new Set();
+        this._spare = []; // ParallaxEffects without an actor
         this._light = DAY;
     }
 
@@ -92,7 +93,10 @@ export class Depth {
             'minimize', () => this._queueMotion(),
             'unminimize', () => this._queueMotion(), this);
         Main.overview.connectObject(
-            'showing', () => this._syncMotion(),
+            'showing', () => {
+                this._syncMotion();
+                this._queueSync();
+            },
             'hidden', () => {
                 this._dropPainted();
                 this._syncMotion();
@@ -132,8 +136,7 @@ export class Depth {
         [...this._fading].forEach(actor => actor.destroy());
         for (const [actor, entry] of this._actors) {
             actor.disconnectObject(this);
-            if (entry.effect)
-                actor.remove_effect(entry.effect);
+            this._removeEffect(actor);
             actor.content.background = entry.stock;
         }
         this._cards.forEach((card, thumbnail) => {
@@ -144,6 +147,7 @@ export class Depth {
             map.clear();
         this._backdrops.forEach(backdrop => this._retire(backdrop.destroy()));
         this._backdrops.clear();
+        this._spare = [];
         this._disposeRetired();
         this._settings = this._gnome = this._interface = this._camera = this._pictures = this._power = this._strip =
             this._injections = null;
@@ -167,7 +171,10 @@ export class Depth {
 
     _adopt(actor, container) {
         this._actors.set(actor, {container, stock: actor.content.background, effect: null, depth: null});
-        actor.connectObject('destroy', () => this._actors.delete(actor), this);
+        actor.connectObject('destroy', () => {
+            this._removeEffect(actor);
+            this._actors.delete(actor);
+        }, this);
         // the overview says which workspace a background is for only after creating it, but before the next frame
         Promise.resolve().then(() => {
             if (this._actors.has(actor))
@@ -317,19 +324,29 @@ export class Depth {
         }
         entry.workspace = workspace;
 
-        // on the desktop, and wherever it is seen right before or after the desktop
-        const moves = !Main.overview.visible || workspace?.active;
-        const depth = moves ? this._depthOf(key) : null;
+        // not in the overview: there every step of an animation would need new offscreen textures
+        const depth = Main.overview.visible ? null : this._depthOf(key);
         if (depth === entry.depth)
             return;
-        if (entry.effect)
-            actor.remove_effect(entry.effect);
+        this._removeEffect(actor);
         entry.depth = depth;
-        entry.effect = depth && new ParallaxEffect(depth);
         if (depth) {
+            entry.effect = this._spare.pop() ?? new ParallaxEffect();
+            entry.effect.depth = depth;
             actor.add_effect(entry.effect);
             this._camera.show(actor.content.monitor);
         }
+    }
+
+    // kept for the next actor: each holds a texture as large as the monitor until JS collects it
+    _removeEffect(actor) {
+        const {effect} = this._actors.get(actor);
+        if (!effect)
+            return;
+        actor.remove_effect(effect);
+        effect.look(0, 0, 1);
+        this._spare.push(effect);
+        this._actors.get(actor).effect = null;
     }
 
     _dissolve(actor) {
@@ -443,7 +460,7 @@ export class Depth {
             still, follow,
             reach: monitors.map(m => [amplitude / m.width, amplitude * 0.6 / m.height]),
             drift: this._settings.get_boolean('drift'),
-        }, reduced());
+        }, reduced() || Main.overview.visible); // a few pixels at once are not seen when the overview starts to move
         this._follow(follow && still.includes(false));
     }
 
