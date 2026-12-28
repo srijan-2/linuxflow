@@ -185,11 +185,12 @@ async function gallery(name, windows) {
 
     if (windows) {
         const {AppSwitcherPopup} = await import('resource:///org/gnome/shell/ui/altTab.js');
-        const popup = new AppSwitcherPopup();
+        let popup = new AppSwitcherPopup();
+        popup.connect('destroy', () => (popup = null)); // with no key held it closes by itself after a while
         popup.show(false, 'switch-applications', 0);
         popup._showImmediately();
         await take('switcher', 300);
-        popup.destroy();
+        popup?.destroy();
         await sleep(200);
     }
 
@@ -199,10 +200,7 @@ async function gallery(name, windows) {
 }
 
 const cssName = colour => `rgb(${colour.map(Math.round).join()})`;
-const colourOf = actor => {
-    const {red, green, blue, alpha} = actor.get_theme_node().get_background_color();
-    return {red, green, blue, alpha};
-};
+const colourOf = ({background_color: {red, green, blue, alpha}}) => ({red, green, blue, alpha});
 const backdrops = (actor = global.stage) => (actor.name === 'sp-backdrop' ? 1 : 0) +
     actor.get_children().reduce((sum, child) => sum + backdrops(child), 0);
 const sheets = () => St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets()
@@ -214,10 +212,15 @@ async function panelTests(windows) {
     second.move_frame(true, 700, 300);
     first.move_frame(true, 100, 300);
     check('panel clear with windows below it', await until(clear, 1000));
+    // steps, not times: without a real screen the animation clock runs ahead of the wall clock
+    const steps = new Set();
+    const watch = Main.panel.connect('notify::background-color', () => steps.add(colourOf(Main.panel).alpha));
     first.maximize(3);
     check('solid under a maximised window', await until(() => !clear(), 2000));
-    check('solid is nearly opaque', colourOf(Main.panel).alpha >= 0.93 * 255, colourOf(Main.panel).alpha);
-    await sleep(400);
+    await sleep(500);
+    Main.panel.disconnect(watch);
+    const solid = colourOf(Main.panel).alpha;
+    check('it fades to nearly opaque', solid >= 0.93 * 255 && steps.size > 3, `${solid} in ${steps.size} steps`);
     await shot(`${prefix}-panel-solid`);
     first.minimize();
     check('clear when it is minimised', await until(clear, 2000));
@@ -361,11 +364,11 @@ async function lifecycle(ext) {
     await sleep(200);
     const stock = BoxPointer.prototype.open;
     const state = () => [sheets(), backdrops(), Main.uiGroup.get_n_children(), global.window_group.get_n_children(),
-        global.window_group.width, clear(), ext._theme._accent, BoxPointer.prototype.open === stock].join();
+        global.window_group.width, clear(), Main.panel.background_color_set, ext._theme._accent, BoxPointer.prototype.open === stock].join();
     check('the menus were patched', open !== stock);
     const clean = state();
     log('off:', clean);
-    check('nothing is left when off', clean.startsWith('1,0,') && clean.endsWith(',0,false,,true'), clean);
+    check('nothing is left when off', clean.startsWith('1,0,') && clean.endsWith(',0,false,false,,true'), clean);
     await shot(`${prefix}-off`);
     for (let i = 0; i < 20; i++) {
         settings.set_boolean('module-glass', true);
@@ -396,7 +399,7 @@ async function lifecycle(ext) {
     for (const [key, test] of [
         ['blur', () => global.window_group.width === 0 && !ext._theme.tokens.blur],
         ['surfaces', () => !new TextDecoder().decode(GLib.file_get_contents(sheetFile('native'))[1]).includes('popup-menu')],
-        ['adaptive-panel', () => !clear()],
+        ['adaptive-panel', () => !clear() && !Main.panel.background_color_set],
         ['wallpaper-accent', () => ext._theme._accent === null]]) {
         own.set_boolean(key, false);
         check(`${key} can be off`, await until(test, 2000));
