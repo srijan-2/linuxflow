@@ -82,7 +82,7 @@ export class Command {
             if (off.includes(source.id) || (clip && source.id !== 'clipboard'))
                 continue;
             try {
-                for (const item of source.items(text.trim()))
+                for (const item of source.items(clip ? text : text.trim()))
                     items.push(item.source ? item : Object.assign(item, {source: source.label}));
             } catch (e) {
                 console.warn(`Spaces: command source ${source.id} failed: ${e.message}`);

@@ -110,7 +110,7 @@ for (const text of ['', '42', 'pi', '1/0', '1 % 0', '5/(3-3)', 'sqrt(-1)', '1+',
     check('a long chain of minus signs is refused', calc('-'.repeat(5000) + '1') === null);
     check('an exponent tower is cheap', calc('9^9^9^9') === null);
     check('hostile input is quick', (GLib.get_monotonic_time() - start) / 1000 < 100, (GLib.get_monotonic_time() - start) / 1000);
-    check('no eval, no Function in the parser', !/\beval\b|new Function|Function\(/.test(new TextDecoder().decode(Gio.File.new_for_uri(new URL('../src/modules/command/calc.js', import.meta.url).href).load_contents(null)[1]).replace(/\/\/.*/g, '')));
+    check('no eval, no Function in the parser', !/\beval\b|new Function|Function\(/.test(new TextDecoder().decode(Gio.File.new_for_uri(import.meta.url.replace('/tests/command.test.js', '/src/modules/command/calc.js')).load_contents(null)[1]).replace(/\/\/.*/g, '')));
 }
 
 // ---- commands

@@ -4,6 +4,7 @@
 // A modal grab is held from open() until close() starts, whatever happens in between.
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import Graphene from 'gi://Graphene';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -17,6 +18,7 @@ const WIDTH = 640;
 const PAGE = 6;
 const SHOWN = 40; // rows; more is noise
 const ICON = 28;
+const KEYS = '↑ ↓ choose · Enter opens · Esc closes';
 const HINT = 'Type to search · = calculates · clip + space for the clipboard';
 
 const label = (text, style_class, x_expand = false) => {
@@ -111,7 +113,9 @@ export class Palette {
 
     _drop() {
         this._root?.remove_all_transitions();
-        this._root?.destroy(); // the backdrop goes with its actor
+        this._backdrop?.destroy(); // first: it watches the parents of the panel, which are about to go
+        this._backdrop = null;
+        this._root?.destroy();
         this._root = this._panel = this._entry = this._scroll = this._list = this._message = this._footer = this._confirm = null;
         this._items = [];
         this._rows = [];
@@ -123,7 +127,8 @@ export class Palette {
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
         this._root = new St.Widget({name: 'sp-command', reactive: true, x: 0, y: 0, width: global.stage.width, height: global.stage.height, opacity: 0});
         this._root.connect('button-press-event', (actor, event) => {
-            if (event.get_source() === actor)
+            const [x, y] = event.get_coords();
+            if (!this._panel?.get_transformed_extents().contains_point(new Graphene.Point({x, y})))
                 this.close();
             return Clutter.EVENT_STOP;
         });
@@ -154,7 +159,7 @@ export class Palette {
         this._panel.add_child(this._footer);
         this._root.add_child(this._panel);
         Main.layoutManager.modalDialogGroup.add_child(this._root);
-        this._theme.backdrop(this._panel);
+        this._backdrop = this._theme.backdrop(this._panel);
     }
 
     _animate(entering, done) {
@@ -213,7 +218,7 @@ export class Palette {
         this._scroll.visible = !empty;
         this._message.visible = empty && !!query;
         this._message.text = `Nothing matches “${query}”`;
-        this._footer.text = this._items.length ? '↑ ↓ choose · Enter opens · Tab for more · Esc closes' : HINT;
+        this._footer.text = this._items.length ? KEYS : HINT;
         if (this._selected === null || !this._items.some(i => i.id === this._selected))
             this._select(0);
         else
@@ -273,6 +278,7 @@ export class Palette {
         row.add_style_pseudo_class('selected');
         row.get_first_child().opacity = 255;
         const alt = item.alt;
+        this._footer.text = alt ? `↑ ↓ choose · Enter opens · Tab: ${alt.label} · Esc closes` : KEYS;
         row._more.visible = !!alt;
         row._more.text = alt ? (this._alt ? `Enter: ${alt.label}` : `Tab: ${alt.label}`) : '';
         ensureActorVisibleInScrollView(this._scroll, row);
