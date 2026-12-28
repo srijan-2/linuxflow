@@ -79,6 +79,7 @@ export class Backdrop {
             name: 'sp-backdrop', clip_to_allocation: true,
             background_color: new Clutter.Color({red: 34, green: 34, blue: 34, alpha: 255}), // the overview's
         });
+        this._pane.connect('destroy', () => (this._pane = this._clone = this._effect = null)); // also with its parent
         this._pane.set_flags(Clutter.ActorFlags.NO_LAYOUT); // the parent's layout is none of its business
         this._effect = new Pane();
         this._pane.add_effect(this._effect); // the first effect is applied last
@@ -103,7 +104,6 @@ export class Backdrop {
 
     _hide() {
         this._pane?.destroy();
-        this._pane = this._clone = this._effect = null;
     }
 
     _place() {

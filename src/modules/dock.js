@@ -17,6 +17,10 @@ function isOn(id) {
 }
 
 export class Dock {
+    static giveBack(context) {
+        giveBack(context.settings('dock'));
+    }
+
     constructor(context) {
         this._context = context;
     }

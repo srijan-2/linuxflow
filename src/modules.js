@@ -2,6 +2,8 @@
 // Turns the optional parts of Spaces on and off, each on its own.
 // A module is a class: constructor(context) does nothing visible, enable() starts it, and disable()
 // must cope with an enable() that stopped half way. One failing module never takes the others down.
+// A module that changes something outside Spaces which outlives it also has a static giveBack(context): it puts that
+// back, and is called when the module is off without having been turned off (a crash, a failed start).
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
@@ -64,7 +66,10 @@ export class Modules {
         const suspects = this._settings.get_strv('starting').filter(name => name in this._registry);
         if (!suspects.length)
             return;
-        suspects.forEach(name => this._settings.set_boolean(`module-${name}`, false));
+        suspects.forEach(name => {
+            this._settings.set_boolean(`module-${name}`, false);
+            this._giveBack(name);
+        });
         this._settings.reset('starting');
         console.warn(`Spaces: the Shell stopped while starting ${suspects.join(', ')}; they are now off`);
         Main.notify('Spaces started in safe mode',
@@ -90,7 +95,16 @@ export class Modules {
             logError(e, `Spaces: ${name} could not start`);
             this.errors.set(name, e.message);
             this._stop(name);
+            this._giveBack(name);
             Main.notifyError(`Spaces: ${name} could not start`, 'The rest of Spaces keeps working. Details are in the system log.');
+        }
+    }
+
+    _giveBack(name) {
+        try {
+            this._registry[name].giveBack?.(this._context);
+        } catch (e) {
+            logError(e, `Spaces: ${name} could not give back what it had taken`);
         }
     }
 

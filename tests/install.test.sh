@@ -27,19 +27,30 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
       done || exit 1
     done
     echo "ok   installed files"
-    test -s "$XDG_DATA_HOME/spaces/pre-install.dconf" && echo "ok   settings backup"
+    test -s "$XDG_DATA_HOME/spaces/pre-install.dconf"
+    echo "ok   settings backup"
 
     # what an enabled extension leaves behind
     gjs -m "$ROOT/tests/enabled-state.js" "$ext"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
+    # the other dock, switched off for ours
+    gsettings set org.gnome.shell disabled-extensions "[\"mine@x\", \"ubuntu-dock@ubuntu.com\"]"
+    gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces.dock switched-off "{\"ubuntu-dock@ubuntu.com\": false}"
 
     mkdir -p "$XDG_CACHE_HOME/spaces/depth" "$XDG_DATA_HOME/spaces/profiles"
     "$ROOT/uninstall.sh" >/dev/null
-    test ! -e "$XDG_CACHE_HOME/spaces/depth" && test -d "$XDG_DATA_HOME/spaces/profiles" && echo "ok   caches removed, profiles kept"
-    test ! -e "$ext" && test ! -e "$lock" && echo "ok   extension removed"
+    # one test per line: "test a && test b" failing does not stop the script
+    test ! -e "$XDG_CACHE_HOME/spaces/depth"
+    test -d "$XDG_DATA_HOME/spaces/profiles"
+    echo "ok   caches removed, profiles kept"
+    test ! -e "$ext"
+    test ! -e "$lock"
+    echo "ok   extension removed"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
+    gsettings get org.gnome.shell disabled-extensions | grep -q mine@x
+    if gsettings get org.gnome.shell disabled-extensions | grep ubuntu-dock; then echo "FAIL the other dock is still off"; exit 1; fi
     echo "ok   settings restored without a running Shell"
     "$ROOT/uninstall.sh" >/dev/null && echo "ok   uninstall twice"
   '

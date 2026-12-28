@@ -16,6 +16,7 @@ export async function run() {
         disable() { events.push('good off'); }
     }
     class Bad {
+        static giveBack() { events.push('bad gave back'); }
         enable() { this.half = true; throw new Error('test failure, expected'); }
         disable() { events.push(`bad cleaned up ${this.half}`); }
     }
@@ -26,7 +27,7 @@ export async function run() {
     let modules = make();
     modules.start();
     check('a failing module is cleaned up and the next still starts',
-        events.join() === 'bad cleaned up true,good on', events.join());
+        events.join() === 'bad cleaned up true,bad gave back,good on', events.join());
     check('the failure is reported', modules.errors.get('dock') === 'test failure, expected');
     check('modules are marked as starting', settings.get_strv('starting').join() === 'dock,widgets');
     settings.set_boolean('module-widgets', false);
@@ -36,11 +37,11 @@ export async function run() {
     check('a clean stop clears the mark', settings.get_strv('starting').length === 0);
 
     settings.set_boolean('module-widgets', true);
-    settings.set_strv('starting', ['widgets', 'no-such-module']); // as a crash would leave it
+    settings.set_strv('starting', ['dock', 'widgets', 'no-such-module']); // as a crash would leave it
     events.length = 0;
     modules = make();
     modules.start();
-    check('after a crash the suspects are off', !settings.get_boolean('module-widgets') && !events.includes('good on'), events.join());
+    check('after a crash the suspects are off', !settings.get_boolean('module-widgets') && events.join() === 'bad gave back', events.join());
     modules.destroy();
     settings.set_boolean('module-dock', false);
 

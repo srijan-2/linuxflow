@@ -64,11 +64,7 @@ export class Bar {
 
         // covers the primary screen, so nothing slides over to the next one; GNOME hides it in fullscreen
         this._root = new St.Widget({name: 'sp-dock', clip_to_allocation: true, accessible_role: Atk.Role.TOOL_BAR, accessible_name: 'Dock'});
-        this._root.connect('destroy', () => {
-            this._gone = true; // the Shell may be closing down
-            this._backdrop?.destroy(); // before their parent takes its picture away
-            this._previews?.backdrop.destroy();
-        });
+        this._root.connect('destroy', () => (this._gone = true)); // the Shell may be closing down
         Main.layoutManager.addChrome(this._root, {trackFullscreen: true, affectsInputRegion: false});
         this._slider = new St.Widget({visible: false});
         this._root.add_child(this._slider);
@@ -80,7 +76,7 @@ export class Bar {
             style: 'background-color: transparent; border-color: transparent; box-shadow: none;',
         });
         this._slider.add_child(this._shape);
-        this._backdrop = theme.backdrop(this._shape);
+        theme.backdrop(this._shape);
         this._ends = [-1, 1].map(sign => {
             const window = new Clutter.Actor({clip_to_allocation: true});
             const piece = new St.Widget({style_class: 'sp-surface'});
