@@ -72,6 +72,15 @@ export class Flow {
         return this._parts.get('fullscreen-workspaces')?.homeOf(workspace) ?? workspace;
     }
 
+    // Whether the app's new windows always open on this workspace; null while assignments are turned off
+    isAssigned(app, workspace) {
+        return this._parts.get('assign-apps')?.has(app, workspace) ?? null;
+    }
+
+    toggleAssigned(app, workspace) {
+        this._parts.get('assign-apps')?.toggleApp(app, workspace);
+    }
+
     _stop(key) {
         const part = this._parts.get(key);
         this._parts.delete(key);
