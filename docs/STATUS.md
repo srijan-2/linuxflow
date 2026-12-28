@@ -13,9 +13,9 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 |---|---|---|
 | Foundation: modules, theme, harness | main | done |
 | Profiles (K) | main | merged |
-| Glass (E), Flow (A11-A18) | main | merged |
+| Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
-| Motion, Dock, Command, Control, Tiling, Monitors | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
+| Dock, Command, Control, Tiling, Monitors | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
 | Lock (D6-D10): packaging and lifecycle test only | main | implementing |
 | Widgets | | pending, waits for Control's media code |
 | Reviews: security, performance, visual, regression | | pending |
@@ -44,6 +44,19 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | A16 pinned windows | verified | `modules/flow.js` `shelf.js` | nested `flow-switch.js` | |
 | A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile | needs "Keep empty workspaces"; lock only simulated |
 | A18 recent-use order (off) | verified | `modules/flow/recent.js` | nested | |
+
+### C · Motion
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| C1, C5 windows open, close, resize | verified | `modules/motion/windows.js` | nested `motion.js`, films looked at | |
+| C2 minimise and restore | verified | `motion/minimise.js` `ribbon.js` | nested; ribbon 1.21 ms median, 2.56 ms 95 % a frame, GNOME 1.23 / 2.35 | closing a window while it is being restored jumps it to full size first; try on a real screen |
+| C3 workspace switch | verified | `motion/workspaces.js` | nested, keyboard and simulated gestures, two monitors; 2.89 / 5.38 ms against GNOME's 1.85 / 3.35; one run under load had 8.13 at 95 % | real touchpad open |
+| C4 overview | partial | same | nested | only its pace; the workspace strip and scrolling stay GNOME's |
+| C6 launch light | verified | `motion/launch.js` | nested | left to the dock when that is on |
+| C7 menus, banners, show desktop | verified | `motion/{popups,desktop}.js` | nested | quick settings submenus stay GNOME's |
+| C8 robust | verified | `motion/wm.js` | nested: client killed, ten quick reversals, lock and off during an animation, 20 times on and off | a Mutter CRITICAL (`meta_wayland_buffer_process_damage`) once in each of two runs, cause not found |
+| C9 options | verified | `prefs/motion.js` | nested | the speed also applies to GNOME's own animations |
 
 ### D · Depth and Lock
 

@@ -90,4 +90,10 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/glass.js` | overrides of `BoxPointer.open`, `SwitcherPopup.show`, `OsdWindowManager.show`; `_switcherList`, `_osdWindows`, `_hbox`, `messageTray._bannerBin` | these surfaces come and go, and each needs its backdrop when it opens |
 | `modules/depth.js` | `BackgroundManager.prototype._createBackgroundActor` override; `layoutManager._backgroundGroup`, `WorkspaceGroup.workspace`, `metaWorkspace`, `_thumbnailsBox._thumbnails` with `_viewport` and `_contents`, `dateMenu._clock`, `customJS_ding` | to find every wallpaper GNOME draws and know whose it is; clock changes; desktop icons are not windows |
 | `modules/depth/parallax.js` | `Shell.GLSLEffect.get_pipeline().set_layer_texture` | hands the depth map to the shader |
+| `modules/motion/{wm,windows,minimise}.js` | `Main.wm` effect sets (`_mapping`, `_minimizing`, …), `_<effect>WindowDone`, `_shouldAnimateActor`, `skipNextEffect`, `__animationInfo`; GNOME's own signal handler is blocked while ours is connected | GNOME binds its handlers when it starts, so overriding the methods changes nothing |
+| `modules/motion/workspaces.js` | `WorkspaceAnimationController._prepareWorkspaceSwitch`, `animateSwitch`, `_switchData`, `_workspaceGroups`, the overview's `_stateAdjustment` | depth is added to GNOME's own switch, so gestures stay in step |
+| `modules/motion/popups.js` | `BoxPointer.ease`, `_arrowOrigin`, `_arrowSide`, `messageTray._bannerBin` | menus grow from what they belong to |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
+
+Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a
+test. A shader does the same job.

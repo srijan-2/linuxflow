@@ -21,7 +21,7 @@ shell() {
     bad=0
     grep -q 'SPIKE done' "$T/out" || { echo "FAIL $1 did not finish"; bad=1; }
     if grep -qE 'FAIL|JS ERROR' "$T/out"; then bad=1; fi
-    if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/shell.log" | grep -vE "${2:-^$}"; then bad=1; fi
+    if grep -iE 'spaces.*(error|warning:|critical)|already disposed|shader compilation failed' "$T/shell.log" | grep -vE "${2:-^$}"; then bad=1; fi
     if [ $bad = 1 ]; then cp "$T/shell.log" "$OUT/failed.log"; echo "full log: $OUT/failed.log"; exit 1; fi
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The real preferences window in a process of its own, which opens one page after the other.
-// usage: gjs -m prefs-client.js <extension directory>; the window title says which page is showing.
+// usage: gjs -m prefs-client.js <extension directory> [module]; the window title says which page is showing.
+// With a module, only the page of that one, which stays open.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -15,16 +16,24 @@ const metadata = {...JSON.parse(new TextDecoder().decode(bytes)), dir, path: dir
 
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
-const window = new Adw.PreferencesWindow({default_width: 720, default_height: 900});
+const [, only] = System.programArgs;
+const window = new Adw.PreferencesWindow(only ? {} : {default_width: 720, default_height: 900});
 window.connect('close-request', () => (loop.quit(), false));
 new Preferences(metadata).fillPreferencesWindow(window);
-window.title = 'page main';
 window.present();
 
 const items = model => Array.from({length: model.get_n_items()}, (_, i) => model.get_item(i));
 const all = widget => [widget, ...items(widget.observe_children()).flatMap(all)];
 const sleep = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (r(), false)));
+const gear = title => all(window).find(w => w instanceof Gtk.Button && w.tooltip_text === `${title} settings`);
 (async () => {
+    if (only) {
+        await sleep(1000);
+        gear(only).emit('clicked');
+        window.title = `page ${only}`;
+        return;
+    }
+    window.title = 'page main';
     await sleep(2500);
     const pages = items(window.visible_page.get_parent().get_pages()).map(p => p.child);
     for (const page of pages.slice(1)) {

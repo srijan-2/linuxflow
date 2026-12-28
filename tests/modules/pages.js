@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Every page of the preferences opens and has something on it. An error in one is a JS ERROR in the log, which fails the run.
 // run: SIZE=1280x960
-import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {check, shot, sleep, SPACES, spaces, until} from '../harness/lib.js';
+import {check, openPrefs, shot, sleep, spaces, until} from '../harness/lib.js';
 
 export async function run({windows}) {
     const ext = await spaces();
     Main.overview.hide();
     const {PAGES} = await import(ext.dir.get_child('prefs/index.js').get_uri());
     const names = Object.values(PAGES).map(p => p.title);
-    const client = Gio.File.new_for_uri(import.meta.url).resolve_relative_path('../../harness/prefs-client.js');
-    const process = Gio.Subprocess.new(['env', 'WAYLAND_DISPLAY=spikes-0', 'GDK_BACKEND=wayland',
-        'GI_TYPELIB_PATH=/usr/lib/gnome-shell/girepository-1.0', 'LD_LIBRARY_PATH=/usr/lib/gnome-shell', 'gjs', '-m', client.get_path(), ext.path], Gio.SubprocessFlags.NONE);
+    const process = openPrefs(ext);
     let last = '';
     const seen = [];
     const title = () => windows()[0]?.title ?? '';
