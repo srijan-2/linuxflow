@@ -21,7 +21,7 @@ shell() {
     bad=0
     grep -q 'SPIKE done' "$T/out" || { echo "FAIL $1 did not finish"; bad=1; }
     if grep -qE 'FAIL|JS ERROR' "$T/out"; then bad=1; fi
-    if grep -iE 'spaces.*(error|warning:|critical)|already disposed' "$T/shell.log" | grep -vE "${2:-^$}"; then bad=1; fi
+    if grep -iE 'spaces.*(error|warning:|critical)|already disposed|shader compilation failed' "$T/shell.log" | grep -vE "${2:-^$}"; then bad=1; fi
     if [ $bad = 1 ]; then cp "$T/shell.log" "$OUT/failed.log"; echo "full log: $OUT/failed.log"; exit 1; fi
 }
 
@@ -50,6 +50,7 @@ if wanted "auto restore over repeated logins"; then
     unset SPIKE_HOME
 fi
 if wanted preferences; then shell "$root/tests/shell-prefs.js"; fi
+if wanted "lock screen"; then shell "$root/tests/lock.js"; fi
 dock=ubuntu-dock@ubuntu.com,tiling-assistant@ubuntu.com
 for setup in "1920x1080:" "1280x720:" "1920x1080:$dock"; do
     for test in shelf drag input; do

@@ -45,6 +45,14 @@ export async function spaces(...modules) {
     return toggle(SPACES);
 }
 
+// Our preferences in a window of their own; with the title of a module, only its page. Returns the process.
+export function openPrefs(ext, module) {
+    const client = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('prefs-client.js').get_path();
+    return Gio.Subprocess.new(['env', 'WAYLAND_DISPLAY=spikes-0', 'GDK_BACKEND=wayland',
+        'GI_TYPELIB_PATH=/usr/lib/gnome-shell/girepository-1.0', 'LD_LIBRARY_PATH=/usr/lib/gnome-shell',
+        'gjs', '-m', client, ext.path, ...module ? [module] : []], Gio.SubprocessFlags.NONE);
+}
+
 export async function shot(name) {
     const file = Gio.File.new_for_path(`${OUT}/${name}.png`);
     const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);

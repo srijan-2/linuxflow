@@ -58,12 +58,18 @@ export class Dock {
 `disable()` runs when the screen locks, so the main extension has no code running there. What the lock screen shows is
 drawn by `spaces-lock@antimatter-labs`, which GNOME runs in `unlock-dialog` mode only. The separation is enforced by
 GNOME rather than by our own checks: no launcher, search, clipboard or window preview can be reached from a locked
-screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
+screen because that code is not enabled. It gets copies of the few files it shares (`package.sh`: `ui/tokens.js`,
+`ui/motion.js`), since the main extension is off then. See [SECURITY.md](SECURITY.md).
 
 ## Shared services
 
 - **Theme** (`ui/theme.js`): writes and loads a stylesheet generated from `ui/tokens.js`. Follows light/dark, high
   contrast, accent and opacity. Modules use the `sp-*` classes and listen to `changed` only if they draw by hand.
+  - `theme.backdrop(actor)` blurs what is behind a surface. Call it once for every floating surface; it does nothing
+    while Glass or its blur is off and goes with the actor. The actor's parent must not line its children up: no
+    `St.BoxLayout`; an `St.Bin` is fine. It shows windows and wallpaper only, not other Shell surfaces below.
+  - `theme.variant({dark: true})` gives the tokens for something that is always dark, like the overview.
+  - `theme.accent`, `theme.blur`: set by Glass only.
 - **Session** (`session.js`): `profiles()` (cheap, for menus), `current`, `save(id?, name?)`, `restore(id?)`, `retry()`,
   `stop()`, `running`, `entries`, `watch(changed)`, `rename`, `duplicate`, `remove`, `setLogin`, `exportTo`, `importFrom`.
   `addPart(name, {save(windows), restore(data, windows)})` / `removePart(name)` keep a module's own data in every
@@ -81,4 +87,13 @@ screen because that code is not enabled. See [SECURITY.md](SECURITY.md).
 | `modules/flow/assign.js` | `WindowMenu.prototype._buildMenu` override | adds one item to the window menu |
 | `modules/flow/appOverview.js` | `Shell.WindowPreviewLayout`, `BackgroundManager` | GNOME's own layout maths |
 | `modules/flow/search.js` | `Main.overview.searchController.addProvider` | in-process search provider |
-| `ui/theme.js` | style class `workspace-thumbnail-indicator` | GNOME 46 has no accent colour setting |
+| `modules/glass.js` | overrides of `BoxPointer.open`, `SwitcherPopup.show`, `OsdWindowManager.show`; `_switcherList`, `_osdWindows`, `_hbox`, `messageTray._bannerBin` | these surfaces come and go, and each needs its backdrop when it opens |
+| `modules/depth.js` | `BackgroundManager.prototype._createBackgroundActor` override; `layoutManager._backgroundGroup`, `WorkspaceGroup.workspace`, `metaWorkspace`, `_thumbnailsBox._thumbnails` with `_viewport` and `_contents`, `dateMenu._clock`, `customJS_ding` | to find every wallpaper GNOME draws and know whose it is; clock changes; desktop icons are not windows |
+| `modules/depth/parallax.js` | `Shell.GLSLEffect.get_pipeline().set_layer_texture` | hands the depth map to the shader |
+| `modules/motion/{wm,windows,minimise}.js` | `Main.wm` effect sets (`_mapping`, `_minimizing`, …), `_<effect>WindowDone`, `_shouldAnimateActor`, `skipNextEffect`, `__animationInfo`; GNOME's own signal handler is blocked while ours is connected | GNOME binds its handlers when it starts, so overriding the methods changes nothing |
+| `modules/motion/workspaces.js` | `WorkspaceAnimationController._prepareWorkspaceSwitch`, `animateSwitch`, `_switchData`, `_workspaceGroups`, the overview's `_stateAdjustment` | depth is added to GNOME's own switch, so gestures stay in step |
+| `modules/motion/popups.js` | `BoxPointer.ease`, `_arrowOrigin`, `_arrowSide`, `messageTray._bannerBin` | menus grow from what they belong to |
+| `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
+
+Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a
+test. A shader does the same job.

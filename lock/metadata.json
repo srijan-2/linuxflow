@@ -1,0 +1,9 @@
+{
+  "uuid": "spaces-lock@antimatter-labs",
+  "name": "Spaces Lock",
+  "description": "The Spaces look for GNOME's lock screen. Runs only while the screen is locked and leaves the password prompt to GNOME",
+  "shell-version": ["46"],
+  "session-modes": ["unlock-dialog"],
+  "settings-schema": "org.gnome.shell.extensions.spaces-lock",
+  "version-name": "0.1.0"
+}

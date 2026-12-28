@@ -49,6 +49,10 @@ smoothness needs eyes on the real screen.
 - A new virtual mouse's first press never reaches a client: move and click somewhere harmless first.
 - A key binding works a moment after it is added; wait 200 ms.
 - Wayland windows have no class and no parent at `window-created`; both are there at `shown`.
+- `tests/modules/pages.js` opens every preferences page and leaves `prefs-<page>.png`; a new module is covered by being
+  in `src/prefs/index.js`.
+- `tests/depth.test.js` tries the real model only with `SPACES_DEPTH_PYTHON` and `SPACES_DEPTH_MODEL` set; else that part is skipped.
+- `Mtk.Region.get_rectangle()` crashes GJS 1.80.
 - The headless clock runs through animations too fast for `film()`'s defaults when they are short: use `{slow: 60, ms: 100}`.
 
 ## Every module test covers

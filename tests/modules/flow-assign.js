@@ -7,7 +7,7 @@ import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {check, pointer, press, shot, sleep, SPACES, type, until} from '../harness/lib.js';
+import {check, openPrefs, pointer, press, shot, sleep, type, until} from '../harness/lib.js';
 import {active, at, Client, find, go, KEY, leftovers, setup} from './flow/client.js';
 
 export async function run() {
@@ -106,13 +106,11 @@ export async function run() {
     await new Client('Third').start();
     settings.set_value('assignments', new GLib.Variant('a{ss}', {
         'test.One.desktop': id(1), 'test.Other.desktop': 'deleted', 'org.missing.desktop': id(2)}));
-    Gio.Subprocess.new(['dbus-update-activation-environment', 'WAYLAND_DISPLAY=spikes-0', 'GDK_BACKEND=wayland'],
-        Gio.SubprocessFlags.NONE).wait(null);
-    const before = global.display.list_all_windows().length;
-    Main.extensionManager.openExtensionPrefs(SPACES, '', {});
-    check('preferences open', await until(() => global.display.list_all_windows().length > before, 20000));
-    await sleep(3000);
-    const prefs = global.display.list_all_windows().find(w => w.get_wm_class() === 'org.gnome.Shell.Extensions');
+    const process = openPrefs(ext, 'Flow');
+    const page = () => global.display.list_all_windows().find(w => w.title === 'page Flow');
+    check('the page of Flow opens', await until(page, 20000));
+    await sleep(1500);
+    const prefs = page();
     Main.messageTray._bannerBin?.hide(); // "… is ready" covers the clicks
     prefs.activate(now());
     await sleep(500);
@@ -121,11 +119,9 @@ export async function run() {
         await pointer.click(r.x + x, r.y + y);
         await sleep(1000);
     };
-    await shot('flow-prefs-0');
-    await click(380, 22); // "Modules" in the header bar
-    await shot('flow-prefs-1');
-    await click(554, 158); // the gear of the Flow row
     await shot('flow-prefs-2');
+    const {x, y} = prefs.get_frame_rect();
+    await pointer.move(x + 320, y + 300);
     const wheel = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     for (let i = 0; i < 25; i++) {
         wheel.notify_discrete_scroll(GLib.get_monotonic_time(), Clutter.ScrollDirection.DOWN, Clutter.ScrollSource.WHEEL);
@@ -148,7 +144,7 @@ export async function run() {
     await click(320, 150);
     check('an installed app can be added', rules()['test.Third.desktop'] === id(0), JSON.stringify(rules()));
     await shot('flow-prefs-5');
-    prefs.delete(now());
+    process.force_exit();
     await sleep(500);
 
     const left = await leftovers(ext, 20);

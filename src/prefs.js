@@ -25,16 +25,12 @@ export default class SpacesPreferences extends ExtensionPreferences {
 
         const workspaces = new Adw.PreferencesGroup({title: 'Workspaces'});
         page.add(workspaces);
-        for (const [key, title, subtitle] of [
-            ['manage-workspaces', 'Keep empty workspaces',
-                'Off restores the GNOME workspace settings you had before Spaces'],
-            ['auto-restore', 'Restore layout at login',
-                'Opens the apps of your saved layout once after you log in'],
-        ]) {
-            const row = new Adw.SwitchRow({title, subtitle});
-            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
-            workspaces.add(row);
-        }
+        const keep = new Adw.SwitchRow({
+            title: 'Keep empty workspaces',
+            subtitle: 'Off restores the GNOME workspace settings you had before Spaces',
+        });
+        settings.bind('manage-workspaces', keep, 'active', Gio.SettingsBindFlags.DEFAULT);
+        workspaces.add(keep);
 
         const shortcuts = new Adw.PreferencesGroup({
             title: 'Shortcuts',

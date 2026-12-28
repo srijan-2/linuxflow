@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.motion" path="/org/gnome/shell/extensions/spaces/motion/">
+    <key name="speed" type="d">
+      <range min="0.5" max="2.0"/>
+      <default>1.0</default>
+      <summary>Speed of all desktop animations; 2 is twice as fast</summary>
+    </key>
+    <key name="minimise" type="s">
+      <choices>
+        <choice value="ribbon"/>
+        <choice value="scale"/>
+        <choice value="gnome"/>
+      </choices>
+      <default>'ribbon'</default>
+      <summary>How a window minimises; "gnome" leaves it to GNOME</summary>
+    </key>
+    <key name="windows" type="b">
+      <default>true</default>
+      <summary>Animate opening, closing, resizing and showing the desktop; off leaves them to GNOME</summary>
+    </key>
+    <key name="workspaces" type="b">
+      <default>true</default>
+      <summary>Animate workspaces and the overview; off leaves them to GNOME</summary>
+    </key>
+    <key name="popups" type="b">
+      <default>true</default>
+      <summary>Animate menus and notifications; off leaves them to GNOME</summary>
+    </key>
+    <key name="launch" type="b">
+      <default>true</default>
+      <summary>Show in the panel that an app is starting</summary>
+    </key>
+  </schema>
+</schemalist>
