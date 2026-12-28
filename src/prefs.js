@@ -6,6 +6,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {PAGES} from './prefs/index.js';
+import {profilesPage} from './prefs/profiles.js';
 
 const SHORTCUTS = {
     'new-workspace': 'New workspace',
@@ -50,6 +51,8 @@ export default class SpacesPreferences extends ExtensionPreferences {
             row.connect('activated', () => this._record(window, settings, key, title));
             shortcuts.add(row);
         }
+
+        window.add(profilesPage(window, settings, this.getSettings('org.gnome.shell.extensions.spaces.profiles')));
 
         if (Object.keys(PAGES).length)
             this._fillModules(window, settings);

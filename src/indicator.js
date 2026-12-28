@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Panel menu for workspace actions.
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import {cleanName} from './layout.js';
+
+const count = windows => `${windows} ${windows === 1 ? 'window' : 'windows'}`;
+const when = iso => Number.isNaN(Date.parse(iso)) ? 'an unknown day'
+    : GLib.DateTime.new_from_unix_local(Date.parse(iso) / 1000).format('%-d %B at %H:%M');
 
 export const Indicator = GObject.registerClass(
 class SpacesIndicator extends PanelMenu.Button {
@@ -21,6 +29,7 @@ class SpacesIndicator extends PanelMenu.Button {
         // actions run while the menu is still open, so catch up once it closes
         this.menu.connect('open-state-changed', (_, open) => open || this._fill());
         this.connect('destroy', () => this._dialog?.destroy());
+        session.watch(() => this.update()); // renamed, deleted or imported in the preferences
     }
 
     update() {
@@ -51,47 +60,89 @@ class SpacesIndicator extends PanelMenu.Button {
         action('Move right', current < ws.count - 1, () => this.moveCurrent(1));
         action('Delete', ws.count > 1, () => this.deleteCurrent());
 
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._fillProfiles();
+    }
+
+    _fillProfiles() {
         const session = this._session;
-        if (session.running) {
-            this.menu.addAction('Stop restoring', () => session.stop());
-        } else {
-            this.menu.addAction('Save layout', () => this.saveLayout());
-            action('Restore layout', session.exists, () => this.restoreLayout());
-        }
-    }
-
-    saveLayout() {
-        if (this._dialog)
-            return;
-        const save = () => {
-            try {
-                const {windows, unknown} = this._session.save();
-                Main.notify('Spaces', !windows ? 'No windows are open, so nothing was saved.'
-                    : `Saved ${windows} ${windows === 1 ? 'window' : 'windows'}.` +
-                        (unknown ? ` ${unknown} belong to apps that cannot be reopened.` : ''));
-            } catch (e) {
-                Main.notifyError('Spaces could not save the layout', e.message);
-            }
-            this.update();
+        const menu = this.menu;
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Profiles'));
+        const add = (to, label, run, enabled = this._workspaces.active) => {
+            const item = to.addAction(label, run);
+            item.label.style = 'max-width: 18em;'; // names can be long
+            item.setSensitive(enabled);
         };
-        const previous = this._session.load();
-        if (!previous) {
-            save();
+        if (session.running) {
+            menu.addAction('Stop restoring', () => session.stop());
             return;
         }
-        const when = new Date(previous.savedAt).toLocaleString();
-        const count = previous.windows.length;
-        const text = new St.Label({text: `The layout from ${when} (${count} ${count === 1 ? 'window' : 'windows'}) will be lost.`});
-        this._open('Replace saved layout?', text, 'Replace', () => {
-            this._dialog.close();
-            save();
-        });
+        const {current} = session;
+        const profiles = session.profiles();
+        const mine = profiles.find(p => p.id === current);
+        const others = profiles.filter(p => p.id !== current);
+        if (mine)
+            add(menu, `Restore “${mine.name}”`, () => this.restoreLayout());
+        if (others.length) {
+            const more = new PopupMenu.PopupSubMenuMenuItem('Switch to');
+            others.forEach(p => add(more.menu, p.name, () => this.restoreLayout(p.id)));
+            menu.addMenuItem(more);
+        }
+        if (mine)
+            add(menu, `Save “${mine.name}”…`, () => this.saveLayout(), true);
+        add(menu, mine ? 'Save as…' : 'Save as profile…', () => this.saveAs(), true);
     }
 
-    restoreLayout() {
-        if (!this._session.restore())
-            Main.notify('Spaces', 'There is no readable saved layout.');
+    // over the profile with this id, which asks; the most recently used one by default
+    saveLayout(id = this._session.current) {
+        const profile = this._session.profiles().find(p => p.id === id);
+        if (!profile) {
+            this._save();
+            return;
+        }
+        this._open(`Replace “${profile.name}”?`,
+            `What was saved on ${when(profile.savedAt)} (${count(profile.windows)}) will be lost.`,
+            'Replace', () => {
+                this._dialog.close();
+                this._save(id);
+            });
+    }
+
+    saveAs() {
+        const entry = new St.Entry({hint_text: 'Name', can_focus: true});
+        const save = () => {
+            const name = cleanName(entry.text);
+            if (!name) {
+                entry.grab_key_focus();
+                return;
+            }
+            this._dialog.close();
+            const same = this._session.profiles().find(p => p.name === name);
+            if (same)
+                this.saveLayout(same.id);
+            else
+                this._save(undefined, name);
+        };
+        entry.clutter_text.connect('activate', save);
+        this._open('Save as profile',
+            'Keeps workspaces, apps and window places. Documents, tabs and running commands are not kept.',
+            'Save', save, entry);
+    }
+
+    _save(id, name) {
+        try {
+            const {windows, unknown} = this._session.save(id, name);
+            Main.notify('Spaces', !windows ? 'No windows are open, so nothing was saved.'
+                : `Saved ${count(windows)}.` +
+                    (unknown ? ` ${unknown} belong to apps that cannot be reopened.` : ''));
+        } catch (e) {
+            Main.notifyError('Spaces could not save the profile', e.message);
+        }
+        this.update();
+    }
+
+    restoreLayout(id) {
+        if (!this._session.restore(id))
+            Main.notify('Spaces', 'There is no readable saved profile.');
     }
 
     moveCurrent(step) {
@@ -113,7 +164,7 @@ class SpacesIndicator extends PanelMenu.Button {
             this._dialog.close();
         };
         entry.clutter_text.connect('activate', save);
-        this._open('Rename workspace', entry, 'Save', save, entry.clutter_text);
+        this._open('Rename workspace', null, 'Save', save, entry);
         entry.clutter_text.set_selection(0, -1);
     }
 
@@ -131,10 +182,7 @@ class SpacesIndicator extends PanelMenu.Button {
         }
 
         const destination = ws.name(index === 0 ? 1 : index - 1);
-        const text = new St.Label({
-            text: `${windows} ${windows === 1 ? 'window' : 'windows'} will move to “${destination}”.\n` +
-                'No applications will be closed.',
-        });
+        const text = `${count(windows)} will move to “${destination}”.\nNo applications will be closed.`;
         // the dialog is modal, but re-read the position in case something else reordered
         this._open(`Delete “${ws.name(index)}”?`, text, 'Move and delete', () => {
             this._dialog.close();
@@ -142,17 +190,23 @@ class SpacesIndicator extends PanelMenu.Button {
         });
     }
 
-    // without a focus target the first button, Cancel, gets it
-    _open(title, body, confirmLabel, confirm, focus) {
+    // without an entry the first button, Cancel, gets the focus
+    _open(title, description, confirmLabel, confirm, entry) {
+        this._dialog?.close();
         const dialog = new ModalDialog.ModalDialog();
-        dialog.contentLayout.add_child(new St.Label({text: title, style: 'font-weight: bold;'}));
-        dialog.contentLayout.add_child(body);
+        dialog.contentLayout.add_child(new Dialog.MessageDialogContent({title, description}));
+        if (entry)
+            dialog.contentLayout.add_child(entry);
         dialog.addButton({label: 'Cancel', action: () => dialog.close(), key: Clutter.KEY_Escape});
         dialog.addButton({label: confirmLabel, action: confirm});
-        dialog.connect('destroy', () => (this._dialog = null));
+        // one can follow another, which is still fading out
+        dialog.connect('destroy', () => {
+            if (this._dialog === dialog)
+                this._dialog = null;
+        });
         this._dialog = dialog;
-        if (focus)
-            dialog.setInitialKeyFocus(focus);
+        if (entry)
+            dialog.setInitialKeyFocus(entry.clutter_text);
         dialog.open();
     }
 });

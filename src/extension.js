@@ -40,10 +40,14 @@ export default class SpacesExtension extends Extension {
             Main.activateWindow(windows[0]);
         });
         this._report = new Report();
-        this._session = new Session(this._workspaces, () => {
-            this._report.show(this._session);
-            this._indicator.update();
-        });
+        let restoring = false;
+        this._session = new Session(this._workspaces, this._settings,
+            this.getSettings('org.gnome.shell.extensions.spaces.profiles'), () => {
+                this._report.show(this._session);
+                if (this._session.running !== restoring)
+                    this._indicator.update(); // offers Stop, or no longer
+                restoring = this._session.running;
+            }, path => Main.notifyError('A damaged profile was set aside', `The file is kept as ${path}`));
         this._indicator = new Indicator(this._workspaces, this._session);
         // claimed even when the option is off, so turning it on later waits for the next login
         if (this._session.claimLogin() && this._settings.get_boolean('auto-restore'))
