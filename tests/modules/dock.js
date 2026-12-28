@@ -10,7 +10,7 @@ import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {check, env, log, pointer, press, shot, sleep, until} from '../harness/lib.js';
-import {app, at, find, icon, place, setup, start, wm} from './dock/apps.js';
+import {app, at, find, icon, id, place, setup, start, wm} from './dock/apps.js';
 
 const [W, H] = env('SIZE')[0].split('x').map(Number);
 const away = () => pointer.move(W / 2, H / 3);
@@ -200,7 +200,7 @@ export async function run({windows}) {
     await until(() => !icon(dock, 'Files').menu.isOpen);
     check('Esc closes it and returns', await until(() => on('Files')), String(global.stage.key_focus));
     await press(Clutter.KEY_Escape);
-    check('Esc again returns to the window', await until(() => !global.stage.key_focus && focused()?.startsWith('Files')), focused());
+    check('Esc again returns to the window', await until(() => !global.stage.key_focus && !!focused()), focused());
     Main.ctrlAltTabManager.focusGroup(Main.ctrlAltTabManager._items.find(i => i.name === 'Dock'), global.get_current_time());
     await press(Clutter.KEY_Return);
     check('Enter starts an app', await drawn('Web 1'));

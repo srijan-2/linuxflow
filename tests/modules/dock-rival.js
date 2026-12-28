@@ -12,8 +12,8 @@ export async function run() {
     await install(['Files', 'Web']);
     pin(['Files', 'Web']);
     await toggle(rival);
-    const before = JSON.stringify([global.settings.get_strv('enabled-extensions').filter(i => i !== SPACES), global.settings.get_strv('disabled-extensions')]);
-    const lists = () => JSON.stringify([global.settings.get_strv('enabled-extensions').filter(i => i !== SPACES), global.settings.get_strv('disabled-extensions')]);
+    const lists = () => JSON.stringify(['enabled-extensions', 'disabled-extensions'].map(key => global.settings.get_strv(key).filter(i => i !== SPACES)));
+    const before = lists();
     const ext = await spaces('dock');
     const settings = ext.getSettings('org.gnome.shell.extensions.spaces.dock');
     const dock = () => ext._modules.get('dock');

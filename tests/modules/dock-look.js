@@ -171,10 +171,10 @@ export async function run() {
     check('large text: previews stay inside', large.x1 >= 0 && large.x2 <= W && large.y1 >= 0, JSON.stringify(large));
     desktop.reset('text-scaling-factor');
     await pointer.move(W / 2, H / 3);
+    settings.set_string('visibility', 'always'); // the windows have grown with the text, so it would hide
     await measure('8 icons with blur');
 
-    // the other edges. The windows have grown with the text, so it would hide
-    settings.set_string('visibility', 'always');
+    // the other edges
     for (const side of ['left', 'right']) {
         settings.set_string('position', side);
         await until(() => dock._bar?._shown);

@@ -78,7 +78,7 @@ export class Item extends St.Widget {
         this.button.set_size(width, height);
         this.button.pivot_point = new Graphene.Point({x: this._pivot[0] / width, y: this._pivot[1] / height});
 
-        const rim = 4 * unit;
+        const rim = 2 * unit; // clear of the marks
         this._tile.set({x: x - rim, y: y - rim, width: S + 2 * rim, height: S + 2 * rim});
         this._picture?.destroy();
         this._picture = this.app?.create_icon_texture(icon * RENDER) ??

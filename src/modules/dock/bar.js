@@ -402,7 +402,11 @@ export class Bar {
         button.animateLaunch = () => item.launch(); // called by GNOME's app menu
         button._delegate = {
             dockItem: item, id, app,
-            getDragActor: () => app.create_icon_texture(this._metrics.icon),
+            getDragActor: () => {
+                this._dragged = app.create_icon_texture(this._metrics.icon);
+                this._dragged.connect('destroy', () => (this._dragged = null));
+                return this._dragged;
+            },
             getDragActorSource: () => item.picture,
         };
         const draggable = DND.makeDraggable(button, {timeoutThreshold: 200});
@@ -782,6 +786,7 @@ export class Bar {
     _onDragEnd(item) {
         DND.removeDragMonitor(this._monitor);
         this._monitor = this._drag = this._drop = null;
+        this._dragged?.destroy(); // GNOME leaves it on the screen when the icon it came from has gone
         if (this._gone)
             return;
         item.picture.opacity = 255;
