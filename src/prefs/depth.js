@@ -68,7 +68,7 @@ function daylight(settings, window) {
     const group = new Adw.PreferencesGroup({title: 'Light over the day'});
     const mode = new Adw.ComboRow({title: 'Wallpaper', model: Gtk.StringList.new(Object.values(MODES))});
     group.add(mode);
-    const hours = [['morning', 'Dawn', 4, 10], ['evening', 'Dusk', 15, 22]].map(([key, title, lower, upper]) => {
+    const hours = [['morning', 'Dawn at', 4, 10], ['evening', 'Dusk at', 15, 22]].map(([key, title, lower, upper]) => {
         const row = new Adw.SpinRow({
             title, subtitle: 'O’clock', digits: 1, adjustment: new Gtk.Adjustment({lower, upper, step_increment: 0.5}),
         });
@@ -77,7 +77,7 @@ function daylight(settings, window) {
         return row;
     });
     const pictures = Object.entries(PHASES).map(([phase, title]) => {
-        const row = pictureRow(settings, 'light-pictures', phase, title, 'Not set', window);
+        const row = pictureRow(settings, 'light-pictures', phase, title, 'The one before', window);
         group.add(row);
         return row;
     });
@@ -141,7 +141,7 @@ function pictureRow(settings, key, name, title, unset, window) {
             if (shown === uri)
                 preview.paintable = Gdk.Texture.new_for_pixbuf(pixbuf);
         } catch {
-            row.subtitle = `${row.subtitle} cannot be opened. ${unset === 'Not set' ? 'The one before it' : unset} is shown instead.`;
+            row.subtitle = `${row.subtitle} cannot be opened. ${unset} is shown instead.`;
         }
     };
     clear.connect('clicked', () => set(null));

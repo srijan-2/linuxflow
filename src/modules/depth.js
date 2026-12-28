@@ -185,16 +185,19 @@ export class Depth {
     // a workspace, null for "none in particular", undefined for backgrounds that are none of our business
     _workspaceOf(actor) {
         const {container} = this._actors.get(actor);
-        const all = !Meta.prefs_get_workspaces_only_on_primary();
-        if (container === Main.layoutManager._backgroundGroup) {
-            return all || actor.content.monitor === Main.layoutManager.primaryIndex
-                ? global.workspace_manager.get_active_workspace() : null;
-        }
+        const active = () => !Meta.prefs_get_workspaces_only_on_primary() || actor.content.monitor === Main.layoutManager.primaryIndex
+            ? global.workspace_manager.get_active_workspace() : null;
+        if (container === Main.layoutManager._backgroundGroup)
+            return active();
         for (let a = container.get_parent(); a; a = a.get_parent()) {
             if (a instanceof WorkspaceGroup)
                 return a.workspace;
             if (a.metaWorkspace !== undefined)
                 return a.metaWorkspace;
+            if (a === Main.layoutManager.screenShieldGroup)
+                return undefined;
+            if (a === Main.layoutManager.uiGroup) // drawn in front of the desktop to stand in for it, as Flow does
+                return active();
         }
         return undefined;
     }

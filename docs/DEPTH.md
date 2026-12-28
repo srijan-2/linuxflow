@@ -21,7 +21,9 @@ picture ──► prepare.js (gjs) ──► ~/.cache/spaces/light/<key>/   day,
   picture is GNOME's, pixel for pixel (measured difference 0).
 - **Light** is not a shader: four finished pictures are made once and GNOME's own two-picture blend goes from one to the
   next in 60 steps an hour. That costs nothing per frame and is right everywhere, round corners included.
-- **Memory**: full size for the active workspace and its neighbours, 384 pixels wide for all others.
+- **Pictures in memory**: full size for the active workspace and its neighbours, 384 pixels wide for all others.
+- **With Glass**: its blur repeats the desktop including the moved wallpaper. Its accent colour follows GNOME's wallpaper,
+  not the one of the workspace.
 - **Cards** in the overview show the small pictures.
 
 ### Why a shader and not two layers
@@ -35,6 +37,24 @@ Both were tried on the same pictures at 1920×1080 with 16 px of movement.
 | Depth | two flat cards | continuous, the ground tilts |
 | Time per frame (headless, i7-1065G7) | median 0.5-2.0 ms, 95 % 2.2-2.5 ms | median 0.7-1.9 ms, 95 % 2.4-2.5 ms |
 | Memory | two more screen-size pictures | one 960×540 grey map, one screen-size buffer while moving |
+
+### Measured with ten different wallpapers
+
+Nested Shell, one monitor 1920×1080, i7-1065G7, real depth model, `tests/modules/depth-look.js`. Time is the work per
+frame, not smoothness on a screen. Memory is `RssAnon` plus what the graphics driver counts for the Shell.
+
+| Work per frame: median / 95 % / longest | Without Depth | With Depth |
+|---|---|---|
+| Pointer moving over the desktop | 0.3 / 0.5 / 1.2 ms | 0.2 / 0.7 / 1.7 ms, one frame per movement step while it eases |
+| Switching workspaces | 0.5 / 1.8 / 3.0 ms | 2.6 / 4.2 / 24 ms (the longest is a picture going to the graphics card) |
+| Overview in and out | 1.4 / 2.7 / 5.2 ms | 0.4 / 7.3 / 13 ms |
+
+| Memory | Shell + graphics |
+|---|---|
+| Without Depth | 115 + 228 MB |
+| Ten wallpapers, three loaded | 124 + 250 MB |
+| Right after visiting all ten workspaces | 149 + 445 MB, about 136 + 349 MB two switches later |
+| Overview or app grid open with all ten | 168 + 645 MB, about 139 + 360 MB one switch after closing it |
 
 ## When it stands still
 

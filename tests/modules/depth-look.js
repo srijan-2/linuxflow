@@ -183,4 +183,21 @@ export async function run({openWindow, windows}) {
     await shot('depth-cards-night');
     Main.overview.hide();
     await sleep(500);
+
+    // with Glass, whose blur repeats the wallpaper as it is moved
+    delete depth._now;
+    settings.set_string('light', 'off');
+    settings.set_int('amplitude', 24);
+    ext._settings.set_boolean('module-glass', true);
+    windows().forEach(w => w.minimize());
+    await sleep(1500);
+    Main.panel.statusArea.dateMenu.menu.open();
+    for (const [x, side] of [[10, 'left'], [1910, 'right']]) {
+        await pointer.move(x, 900, 30);
+        await until(() => !depth._camera.moving, 3000);
+        await sleep(300);
+        await shot(`depth-glass-${side}`);
+    }
+    await measure('with Depth and Glass, calendar open');
+    settings.reset('amplitude');
 }

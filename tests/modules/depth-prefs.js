@@ -12,6 +12,7 @@ export async function run({windows}) {
     const contrast = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
     iface.set_string('color-scheme', 'prefer-dark');
     const ext = await spaces('depth');
+    const {MODULES} = await import(ext.dir.get_child('modules/index.js').get_uri());
     const settings = ext.getSettings('org.gnome.shell.extensions.spaces.depth');
     while (ext._workspaces.count < 3)
         ext._workspaces.create();
@@ -36,10 +37,10 @@ export async function run({windows}) {
     const {x, y, width} = prefs.get_frame_rect();
     await pointer.move(x + 100, y + 25, 10); // a new device needs a moment
     await sleep(500);
-    await pointer.click(x + width / 2 + 60, y + 25); // the second tab
+    await pointer.click(x + width - 275, y + 25); // the last tab
     await sleep(1000);
     await shot('depth-prefs-modules');
-    await pointer.click(x + width - 145, y + 151); // the button of the module's row
+    await pointer.click(x + width - 145, y + 151 + 55 * Object.keys(MODULES).indexOf('depth')); // the button of the module's row
     await sleep(2500);
     await shot('depth-prefs');
     iface.set_string('color-scheme', 'default');

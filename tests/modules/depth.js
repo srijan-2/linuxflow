@@ -1,6 +1,6 @@
 // Depth: movement, light over the day, a wallpaper per workspace, and that nothing of it stays behind.
 // The depth model is played by a script that copies made-up depth data, so this runs on a machine without the model;
-// tests/depth_test.py tests the real one. tests/modules/depth-look.js makes the pictures to look at.
+// tests/depth.test.js tests the real one. tests/modules/depth-look.js makes the pictures to look at.
 // run: SIZE=1920x1080
 // run: SIZE=1280x720,1920x1080
 // expect: no depth for a wallpaper: the helper stopped
@@ -216,6 +216,15 @@ export async function run({openWindow, windows}) {
     await sleep(600);
     await restart();
     await until(() => shows(desktop(), TREE), 5000);
+
+    // what stands in for the desktop, as in Flow's overview of an app, shows the same
+    const standIn = new Clutter.Actor();
+    const standInManager = new Background.BackgroundManager({container: standIn, monitorIndex: m.index, vignette: true});
+    Main.layoutManager.uiGroup.add_child(standIn);
+    await sleep(100);
+    check('a copy of the desktop has its wallpaper', shows(standInManager.backgroundActor, TREE));
+    standInManager.destroy();
+    standIn.destroy();
 
     const id = ws.id(1);
     ws.move(1, 3);
