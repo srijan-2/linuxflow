@@ -1,5 +1,7 @@
 # M6 results (2026-12-25)
 
+> History. Since then there are several named profiles, Retry, and a new report box: see STATUS.md, part K.
+
 Manual save and restore of the layout. **Not installed in the real session.**
 
 Tested in the headless Shell with stand-in GTK apps: save at 1080p, then a second Shell at 720p (stands in for a

@@ -71,11 +71,16 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id}
         while (wm.n_workspaces < 2)
             wm.append_new_workspace(false, global.get_current_time());
         apps.forEach(start);
-        await until(() => windows().length === 2);
+        await until(() => windows().filter(w => w.get_frame_rect().width).length === 2); // drawn
         await sleep(1000);
         windows().find(w => w.title === 'test.Later').change_workspace_by_index(1, false);
         await sleep(500);
-        check('layout saved', ext._session.save().windows === 2);
+        const saved = ext._session.save();
+        check('layout saved', saved.windows === 2, windows().map(w => `${w.title} ${w.get_frame_rect().width}`));
+        // used last, but not the one for login
+        windows().find(w => w.title === 'test.Later').delete(global.get_current_time());
+        await until(() => windows().length === 1);
+        ext._session.save(undefined, 'Another');
 
         // the preferences window, with the new switch
         await closeAll();
@@ -98,7 +103,9 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id}
         await closeAll();
 
         // turned on mid-session: nothing until the next login
-        settings.set_boolean('auto-restore', true);
+        ext._session.setLogin(saved.id);
+        check('login profile picked', settings.get_boolean('auto-restore') &&
+            ext._session.profiles().map(p => `${p.name} ${p.login}`).join() === 'Another false,My layout true');
         await disable();
         ext = await enable();
         await sleep(12000);
