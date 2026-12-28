@@ -117,7 +117,7 @@ def battery():
         'Type': dbus.UInt32(2), 'State': dbus.UInt32(2), 'Percentage': 72.0, 'IsPresent': True, 'PowerSupply': True,
         'TimeToEmpty': dbus.Int64(9000), 'TimeToFull': dbus.Int64(0), 'IconName': 'battery-level-70-symbolic',
         'WarningLevel': dbus.UInt32(1), 'BatteryLevel': dbus.UInt32(1), 'Energy': 36.0, 'EnergyRate': 9.5,
-        'EnergyFull': 50.0, 'Model': 'Mock', 'Vendor': '', 'Serial': '', 'NativePath': 'BAT0',
+        'EnergyFull': 50.0, 'EnergyFullDesign': 60.0, 'Model': 'Mock', 'Vendor': '', 'Serial': '', 'NativePath': 'BAT0',
     }
 
 

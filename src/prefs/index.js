@@ -3,6 +3,7 @@
 // fill() adds Adw.PreferencesGroups to the module's own page; leave it out if there is nothing to set.
 
 import * as Command from './command.js';
+import * as Control from './control.js';
 import {DepthPage} from './depth.js';
 import * as Dock from './dock.js';
 import {flow} from './flow.js';
@@ -15,5 +16,6 @@ export const PAGES = {
     flow,
     dock: {title: 'Dock', subtitle: 'Your apps at the edge of the screen, one set per workspace', fill: Dock.fill},
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
+    control: {title: 'Control', subtitle: 'Focus, battery, media, on-screen displays, grouped notifications, sound devices', fill: Control.fill},
     depth: DepthPage,
 };
