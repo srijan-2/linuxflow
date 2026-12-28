@@ -7,6 +7,7 @@ import {Focus} from './control/focus.js';
 import {Media} from './control/media.js';
 import {Grouping, History} from './control/notifications.js';
 import {Osd} from './control/osd.js';
+import {giveBack} from './control/quiet.js';
 
 const PARTS = {
     osd: ({theme}) => new Osd(theme),
@@ -19,6 +20,10 @@ const PARTS = {
 };
 
 export class Control {
+    static giveBack(context) {
+        giveBack(context.settings('control'));
+    }
+
     constructor(context) {
         this._context = context;
     }

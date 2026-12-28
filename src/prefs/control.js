@@ -3,9 +3,11 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
+import {shortcutRow} from './shortcut.js';
+
 const LENGTHS = [['manual', 'Until I turn it off'], ['25min', '25 minutes'], ['1h', '1 hour'], ['morning', 'Until tomorrow morning']];
 
-export function fill(page, settings) {
+export function fill(page, settings, window) {
     const group = (title, description) => {
         const g = new Adw.PreferencesGroup({title, description});
         page.add(g);
@@ -37,8 +39,9 @@ export function fill(page, settings) {
 
     const sound = group('Sound and display', 'Volume, brightness, keyboard light and microphone');
     toggle(sound, 'osd', 'On-screen display', 'One compact bar at the bottom of each screen, in the look of Spaces');
-    toggle(sound, 'devices', 'Next sound device', 'Middle-click the volume icon in the panel for the next output. ' +
-        'Shortcuts: Ctrl+Super+O for outputs, Ctrl+Super+I for inputs');
+    toggle(sound, 'devices', 'Next sound device', 'Middle-click the volume icon in the panel for the next output, or use a shortcut');
+    sound.add(shortcutRow(window, settings, 'next-output', 'Next output'));
+    sound.add(shortcutRow(window, settings, 'next-input', 'Next input'));
 
     const messages = group('Notifications', 'In the list under the clock');
     toggle(messages, 'grouping', 'Group by app', 'Several from one app are shown as one, with the newest on top. Urgent ones stay apart');

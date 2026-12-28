@@ -93,6 +93,8 @@ export class Grouping {
         // an updated notification moves to the top; let GNOME finish, then put it back with its group
         this._inject.overrideMethod(section, 'moveMessage', original => (...args) => {
             original.call(section, ...args);
+            if (this._timer)
+                GLib.source_remove(this._timer);
             this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MOVE_TIME, () => {
                 this._timer = 0;
                 this._regroup();
@@ -244,10 +246,7 @@ export class History {
             style_class: 'message-list-clear-button button', label: 'Dismissed', toggle_mode: true, can_focus: true,
             accessible_name: 'Show dismissed notifications', x_align: Clutter.ActorAlign.END,
         });
-        this._button.connect('notify::checked', () => {
-            this._section.shown = this._button.checked;
-            // the placeholder says "No Notifications" unless a section shows something
-        });
+        this._button.connect('notify::checked', () => (this._section.shown = this._button.checked));
         controls.insert_child_below(this._button, messages._clearButton);
         const watchSource = source => {
             source.notifications?.forEach(n => this._watch(n));

@@ -2,6 +2,7 @@
 // run: GLASS=0
 // run: GLASS=1
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
@@ -69,6 +70,12 @@ export async function run() {
     // an app updates one of its notifications: the group holds together
     const chat = sources.get('Chat').notifications;
     chat[0].set({body: 'updated'});
+    const twice = rows().map(r => r.child).find(m => m.notification === chat[0]);
+    const move = () => menu()._messageList._notificationSection.moveMessage(twice, 0, false);
+    move();
+    const first = part(ext, 'grouping')._timer;
+    move();
+    check('two quick updates leave one timer', first > 0 && !GLib.MainContext.default().find_source_by_id(first));
     await sleep(600);
     const names = rows().filter(r => r.visible).map(r => r.child.constructor.name);
     check('an updated one stays with its group', kinds().replace(/-/g, '').length === 4 && headers().length === 1, kinds());

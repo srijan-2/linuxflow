@@ -2,7 +2,6 @@
 // Focus mode (I2): Do Not Disturb, optionally dimmed windows, optionally timed. The state lives in settings, so a
 // screen lock (which runs disable()), a logout or a crash neither loses the end time nor the user's old setting.
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
@@ -10,10 +9,12 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {formatTime} from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import {getLoginManager} from 'resource:///org/gnome/shell/misc/loginManager.js';
 
 import {focusEnd} from './logic.js';
 import {install, uninstall} from './quick.js';
+import {bannerSettings, giveBack, take} from './quiet.js';
 
 const LENGTHS = {manual: 'Until I turn it off', '25min': '25 minutes', '1h': '1 hour', morning: 'Until tomorrow morning'};
 const DIM = 'sp-focus-dim';
@@ -43,7 +44,7 @@ class FocusToggle extends QuickMenuToggle {
 
     sync(active, until, length) {
         this.checked = active;
-        this.subtitle = !active ? 'Off' : until ? `Until ${new Date(until).toLocaleTimeString([], {timeStyle: 'short'})}` : 'On';
+        this.subtitle = !active ? 'Off' : until ? `Until ${formatTime(new Date(until), {timeOnly: true}).trim()}` : 'On';
         for (const [key, item] of this._items)
             item.setOrnament(active && key === length ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
     }
@@ -59,7 +60,7 @@ export class Focus {
     }
 
     enable() {
-        this._banners = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+        this._banners = bannerSettings();
         this._toggle = new FocusToggle(this);
         this._indicator = install([this._toggle]);
         this._mark = new St.BoxLayout({
@@ -78,9 +79,12 @@ export class Focus {
         this._banners.connectObject('changed::show-banners', () => this._bannersChanged(), this);
         getLoginManager().connectObject('prepare-for-sleep', (_m, going) => going || this._check(), this);
 
-        // after a lock, logout or crash: the end may have passed, or the user may have turned Do Not Disturb off
-        if (this.active)
+        if (this.active) {
+            if (!this.settings.get_string('focus-saved'))
+                this._own(take); // it was switched off meanwhile, see disable()
+            // after a lock, logout or crash: the end may have passed, or the user may have turned Do Not Disturb off
             this._bannersChanged() || this._check();
+        }
         this._sync();
     }
 
@@ -88,6 +92,9 @@ export class Focus {
         this._banners?.disconnectObject(this);
         this.settings.disconnectObject(this);
         getLoginManager().disconnectObject(this);
+        // Switched off rather than locked: Do Not Disturb must not stay behind. Focus takes it again when it comes back.
+        if (this._banners && this.active && !Main.sessionMode.isLocked)
+            giveBack(this.settings, this._banners);
         this._undim();
         this._clearTimer();
         uninstall(this._indicator);
@@ -99,7 +106,7 @@ export class Focus {
         if (!(length in LENGTHS))
             length = 'manual';
         if (!this.active) {
-            this._set(false, this._banners.get_boolean('show-banners') ? 'banners-on' : 'banners-off');
+            this._own(take);
             this.settings.set_boolean('focus-active', true);
         }
         this.settings.set_string('focus-length', length);
@@ -110,31 +117,29 @@ export class Focus {
     stop({restore = true, announce = false} = {}) {
         if (!this.active)
             return;
-        const saved = this.settings.get_string('focus-saved');
         this.settings.set_boolean('focus-active', false);
         this.settings.set_int64('focus-until', 0);
-        this.settings.set_string('focus-saved', '');
-        if (restore && saved)
-            this._set(saved === 'banners-on');
+        if (restore)
+            this._own(giveBack);
+        else
+            this.settings.reset('focus-saved');
         if (announce)
             Main.notify('Focus ended', 'Notifications are back as they were.');
     }
 
     // true when the user switched Do Not Disturb off during focus: that ends it, and their choice stands
     _bannersChanged() {
-        if (this._own || !this.active || !this._banners.get_boolean('show-banners'))
+        if (this._busy || !this.active || !this._banners.get_boolean('show-banners'))
             return false;
         this.stop({restore: false});
         return true;
     }
 
-    _set(banners, saved) {
-        this._own = true;
-        if (saved !== undefined)
-            this.settings.set_string('focus-saved', saved);
-        if (this._banners.get_boolean('show-banners') !== banners)
-            this._banners.set_boolean('show-banners', banners);
-        this._own = false;
+    // our own change of Do Not Disturb, not the user's
+    _own(change) {
+        this._busy = true;
+        change(this.settings, this._banners);
+        this._busy = false;
     }
 
     _check() {

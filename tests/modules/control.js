@@ -64,11 +64,25 @@ export async function run({openWindow, windows}) {
     const until1h = settings.get_int64('focus-until');
     ext._settings.set_boolean('module-control', false);
     await sleep(300);
-    check('off: nothing visible left, the state stays', settings.get_boolean('focus-active') && !banners.get_boolean('show-banners') &&
-        settings.get_int64('focus-until') === until1h);
+    check('off: Do Not Disturb is as it was, the end is remembered', settings.get_boolean('focus-active') &&
+        banners.get_boolean('show-banners') && settings.get_int64('focus-until') === until1h);
     ext._settings.set_boolean('module-control', true);
     await sleep(500);
-    check('on again: still focused, same end', part(ext, 'focus').active && settings.get_int64('focus-until') === until1h);
+    check('on again: still focused, same end', part(ext, 'focus').active && !banners.get_boolean('show-banners') &&
+        settings.get_string('focus-saved') === 'banners-on' && settings.get_int64('focus-until') === until1h);
+    ext._modules._stop('control');
+    ext._modules._giveBack('control'); // what the next login does after a crash
+    check('off after a crash: Do Not Disturb is as it was', banners.get_boolean('show-banners') && settings.get_string('focus-saved') === '');
+    ext._modules._sync('control');
+    await sleep(500);
+    Main.sessionMode.pushMode('unlock-dialog');
+    await sleep(300);
+    check('locked: stays quiet', !ext._modules && !banners.get_boolean('show-banners') && settings.get_string('focus-saved') === 'banners-on');
+    Main.sessionMode.popMode('unlock-dialog');
+    await until(() => ext._modules?.get('control'), 3000);
+    await sleep(500);
+    check('unlocked: still focused, same end', part(ext, 'focus').active && !banners.get_boolean('show-banners') &&
+        settings.get_int64('focus-until') === until1h);
 
     // it ended while nobody was looking (logout, crash): restored once, announced once
     ext._settings.set_boolean('module-control', false);
@@ -111,7 +125,7 @@ export async function run({openWindow, windows}) {
     part(ext, 'focus').start('manual');
     settings.set_string('focus-saved', 'junk');
     part(ext, 'focus').stop();
-    check('an unknown saved state is not applied', !part(ext, 'focus').active);
+    check('an unknown saved state: ends all the same, with notifications', !part(ext, 'focus').active && banners.get_boolean('show-banners'));
     part(ext, 'focus').start('manual');
     settings.set_int64('focus-until', Number.MAX_SAFE_INTEGER);
     await sleep(200);
