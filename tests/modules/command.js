@@ -248,6 +248,13 @@ async function basics() {
         await closeAny();
         await pointer.move(300, 300);
     }
+    // opened again while it fades out
+    palette().close();
+    palette().open('again');
+    await sleep(500);
+    check('opening it while it closes opens it', isOpen() && palette().text === 'again', palette().text);
+    await query('zeb');
+
     // the same key while it is open types a slash, it does not stack a second palette
     await open();
     await press(Clutter.KEY_Super_L, Clutter.KEY_slash);
@@ -442,7 +449,8 @@ async function calculator() {
     check('calculator shows the result first', titles()[0] === '14' && selected().subtitle.includes('Enter copies'), titles().join());
     await shot('command-calc');
     await press(Clutter.KEY_Return);
-    check('Enter copies it', await until(async () => (await clipboardText()) === '14', 1500) || (await clipboardText()) === '14');
+    await sleep(500);
+    check('Enter copies it', await clipboardText() === '14', await clipboardText());
     check('and closes', await until(() => !isOpen(), 1000));
     await alive('calculator');
     await open();
@@ -491,10 +499,11 @@ async function clipboard() {
     check('prefix shows the history', titles()[0] === 'beta two' && titles().includes('alpha one'), titles().join());
     await shot('command-clipboard');
     await type('alp');
+    const [row] = palette()._rows;
+    check('a screen reader gets what is shown, no more', row.accessible_name === `alpha one, ${palette()._items[0].subtitle}`, row.accessible_name);
     check('and filters it', titles()[0] === 'alpha one' && !titles().includes('beta two'), titles().join());
     await press(Clutter.KEY_Return);
     check('Enter puts it back on the clipboard', await clipboardText() === 'alpha one');
-    check('no accessible name beyond what is shown', true);
 
     // a password manager's copy is skipped
     const copier = `${data}/copier.js`;
@@ -520,8 +529,18 @@ new GLib.MainLoop(null, false).run();`);
         else
             check('password manager copies are not remembered', !hist.entries.some(t => t.includes('s3cret')), hist.entries.join());
         proc.force_exit();
-        await sleep(300);
+        await sleep(1000);
+        if (kind === 'secret') {
+            check('GNOME still offers it when the password manager has quit', await clipboardText() === 's3cret-value', await clipboardText());
+            check('and it is not remembered then either', !hist.entries.some(t => t.includes('s3cret')), hist.entries.length);
+        }
     }
+    // the clipboard changes hands while the text of the first copy is still on its way
+    const before = hist.entries.length;
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'first');
+    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'second');
+    await sleep(500);
+    check('a copy right after a secret is not taken for one of the user’s', hist.entries.length === before, hist.entries.join());
     win('Zebra window')?.activate(now());
 
     // clear asks first

@@ -13,9 +13,10 @@ export class History {
     constructor() {
         this.entries = []; // newest first
         this._selection = global.display.get_selection();
-        this._selection.connectObject('owner-changed', (_, type) => {
+        this._turn = 0;
+        this._selection.connectObject('owner-changed', (_, type, source) => {
             if (type === Meta.SelectionType.SELECTION_CLIPBOARD)
-                this._copied();
+                this._copied(source);
         }, this);
     }
 
@@ -29,13 +30,19 @@ export class History {
         this.entries.length = 0;
     }
 
-    _copied() {
+    _copied(source) {
+        const turn = ++this._turn;
+        if (!source)
+            return;
         const clipboard = St.Clipboard.get_default();
         const types = clipboard.get_mimetypes(St.ClipboardType.CLIPBOARD);
-        if (types.includes(SECRET) || !types.some(t => t === 'text/plain' || t.startsWith('text/plain;') || t === 'UTF8_STRING'))
+        // When the app that copied a secret quits, Mutter offers the same text again without the mark.
+        // shortcut: what Spaces itself copies right after a secret is not remembered either, both look the same.
+        this._secret = types.includes(SECRET) || !!this._secret && source instanceof Meta.SelectionSourceMemory;
+        if (this._secret || !types.some(t => t === 'text/plain' || t.startsWith('text/plain;') || t === 'UTF8_STRING'))
             return;
         clipboard.get_text(St.ClipboardType.CLIPBOARD, (_, text) => {
-            if (!this._gone)
+            if (!this._gone && turn === this._turn) // else this may be the text of the next copy, which could be a secret
                 this.add(text);
         });
     }

@@ -16,7 +16,7 @@ import {CURVE, reduced, TIME} from '../../ui/motion.js';
 
 const WIDTH = 640;
 const PAGE = 6;
-const SHOWN = 40; // rows; more is noise
+const SHOWN = 20; // rows; about nine fit, and each costs time on every key
 const ICON = 28;
 const KEYS = '↑ ↓ choose · Enter opens · Esc closes';
 const HINT = 'Type to search · = calculates · clip + space for the clipboard';
@@ -44,12 +44,12 @@ export class Palette {
     }
 
     open(text = '') {
+        if (this._closing)
+            this._drop(); // still fading out
         if (this._root) {
             this._entry.text = text;
             return;
         }
-        if (this._closing)
-            this._drop(); // still fading out
         try {
             this._build();
             this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
@@ -303,6 +303,8 @@ export class Palette {
     }
 
     _handle(event) {
+        if (this._entry.clutter_text.has_preedit()) // a word is being composed: every key is the input method's
+            return Clutter.EVENT_PROPAGATE;
         const key = event.get_key_symbol();
         const at = this._items.findIndex(i => i.id === this._selected);
         if (key === Clutter.KEY_Escape) {
