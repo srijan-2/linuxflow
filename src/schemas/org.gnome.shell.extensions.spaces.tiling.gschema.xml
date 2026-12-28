@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.tiling" path="/org/gnome/shell/extensions/spaces/tiling/">
+    <key name="edge-targets" type="b">
+      <default>true</default>
+      <summary>Show where a window will go while it is dragged near an edge or corner</summary>
+    </key>
+    <key name="side-by-side" type="b">
+      <default>true</default>
+      <summary>After tiling a window, offer the others for the free space</summary>
+    </key>
+    <key name="groups" type="b">
+      <default>true</default>
+      <summary>Windows of a group come to the front and are minimised together</summary>
+    </key>
+    <key name="gap" type="i">
+      <range min="0" max="24"/>
+      <default>8</default>
+      <summary>Space around tiled windows, in pixels</summary>
+    </key>
+    <key name="replace-tiling-assistant" type="b">
+      <default>false</default>
+      <summary>Keep Tiling Assistant turned off so that Spaces does the tiling</summary>
+    </key>
+    <key name="paused-extensions" type="as">
+      <default>[]</default>
+      <summary>Extensions Spaces turned off for that, to turn on again</summary>
+    </key>
+    <key name="edge-tiling-before" type="s">
+      <default>''</default>
+      <summary>GNOME's edge tiling setting before Spaces took over; empty while it has not</summary>
+    </key>
+    <key name="tile-top" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the top half</summary>
+    </key>
+    <key name="tile-bottom" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the bottom half</summary>
+    </key>
+    <key name="tile-top-left" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the top left quarter</summary>
+    </key>
+    <key name="tile-top-right" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the top right quarter</summary>
+    </key>
+    <key name="tile-bottom-left" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the bottom left quarter</summary>
+    </key>
+    <key name="tile-bottom-right" type="as">
+      <default>[]</default>
+      <summary>Tile the window to the bottom right quarter</summary>
+    </key>
+    <key name="center-window" type="as">
+      <default>[]</default>
+      <summary>Put the window in the middle of its screen</summary>
+    </key>
+    <key name="group-window" type="as">
+      <default>[]</default>
+      <summary>Group the window with the one used before it, or take it out of its group</summary>
+    </key>
+    <key name="switch-here" type="as">
+      <default>[]</default>
+      <summary>Switch between the windows of the group, or of the workspace</summary>
+    </key>
+  </schema>
+</schemalist>
