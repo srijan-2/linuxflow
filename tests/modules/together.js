@@ -8,7 +8,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {check, env, press, shot, sleep, SPACES, spaces, toggle, until} from '../harness/lib.js';
 
-const count = actor => 1 + actor.get_children().reduce((n, c) => n + count(c), 0);
+// GNOME fills its app grid once, whenever it finds the time, so that does not count
+const count = actor => actor === Main.overview._overview.controls.appDisplay ? 0
+    : 1 + actor.get_children().reduce((n, c) => n + count(c), 0);
 
 export async function run({openWindow, windows}) {
     for (const id of env('EXTRA'))
