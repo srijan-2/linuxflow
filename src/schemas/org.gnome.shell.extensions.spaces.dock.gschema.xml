@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.dock" path="/org/gnome/shell/extensions/spaces/dock/">
+    <key name="position" type="s">
+      <choices><choice value="bottom"/><choice value="left"/><choice value="right"/></choices>
+      <default>'bottom'</default>
+      <summary>Screen edge of the primary screen</summary>
+    </key>
+    <key name="icon-size" type="i">
+      <range min="24" max="80"/>
+      <default>48</default>
+      <summary>Largest icon size; icons shrink when the dock is full</summary>
+    </key>
+    <key name="magnification" type="d">
+      <range min="1.0" max="2.0"/>
+      <default>1.5</default>
+      <summary>How large the icon under the pointer gets; 1 is off</summary>
+    </key>
+    <key name="visibility" type="s">
+      <choices><choice value="always"/><choice value="windows"/><choice value="hide"/></choices>
+      <default>'windows'</default>
+      <summary>Always there, away when a window needs the space, or always away until asked for</summary>
+    </key>
+    <key name="this-workspace" type="b">
+      <default>true</default>
+      <summary>Marks and previews only for windows of this workspace</summary>
+    </key>
+    <key name="minimize-active" type="b">
+      <default>true</default>
+      <summary>Clicking the active app minimises its only window</summary>
+    </key>
+    <key name="previews" type="b">
+      <default>true</default>
+      <summary>Live previews when the pointer rests on an app</summary>
+    </key>
+    <key name="waiting-for" type="as">
+      <default>[]</default>
+      <summary>Other docks that are on, so that this one waits (written by the module)</summary>
+    </key>
+    <key name="told" type="as">
+      <default>[]</default>
+      <summary>Other docks the user has been told about</summary>
+    </key>
+    <key name="switched-off" type="a{sb}">
+      <default>{}</default>
+      <summary>Other docks switched off for this one, and whether each was in GNOME's list of enabled extensions</summary>
+    </key>
+  </schema>
+</schemalist>

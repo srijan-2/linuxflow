@@ -4,6 +4,7 @@
 
 import * as Command from './command.js';
 import {DepthPage} from './depth.js';
+import * as Dock from './dock.js';
 import {flow} from './flow.js';
 import * as Glass from './glass.js';
 import {fill as motion} from './motion.js';
@@ -12,6 +13,7 @@ export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
     motion: {title: 'Motion', subtitle: 'How windows, workspaces and menus move', fill: motion},
     flow,
+    dock: {title: 'Dock', subtitle: 'Your apps at the edge of the screen, one set per workspace', fill: Dock.fill},
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
     depth: DepthPage,
 };

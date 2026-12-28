@@ -61,12 +61,18 @@ export class Assign {
     // Returns {app, workspace} with workspace null when taken back, or null if there is no app to assign.
     toggle(window) {
         const app = appOf(window);
-        if (!app)
-            return null;
-        const workspace = this._homeOf(window.is_on_all_workspaces()
+        return app && this.toggleApp(app, window.is_on_all_workspaces()
             ? global.workspace_manager.get_active_workspace() : window.get_workspace());
+    }
+
+    has(app, workspace) {
+        return this._workspaceFor(app) === this._homeOf(workspace);
+    }
+
+    toggleApp(app, on) {
+        const workspace = this._homeOf(on);
         const rules = this._rules;
-        const remove = this._workspaceFor(app) === workspace;
+        const remove = this.has(app, on);
         if (remove)
             delete rules[app.get_id()];
         else
