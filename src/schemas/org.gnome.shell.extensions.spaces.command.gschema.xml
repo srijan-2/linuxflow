@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.command" path="/org/gnome/shell/extensions/spaces/command/">
+    <key name="command-open" type="as">
+      <default>['&lt;Super&gt;slash']</default>
+      <summary>Open the command palette</summary>
+    </key>
+    <key name="command-clipboard" type="as">
+      <default>[]</default>
+      <summary>Open the command palette on the clipboard history</summary>
+    </key>
+    <key name="off" type="as">
+      <default>[]</default>
+      <summary>Sources the palette does not search: apps, windows, workspaces, profiles, actions, system, files, calculator, clipboard, commands, projects</summary>
+    </key>
+    <key name="clipboard-history" type="b">
+      <default>false</default>
+      <summary>Remember what was copied, in memory only, until the module or the session stops</summary>
+    </key>
+    <key name="usage" type="a(sdx)">
+      <default>[]</default>
+      <summary>How often and how lately each result was used: id, count, seconds. Never what was typed</summary>
+    </key>
+    <key name="commands" type="a(sasb)">
+      <default>[]</default>
+      <summary>Own commands: name, argument list, ask first</summary>
+    </key>
+    <key name="projects" type="a(ss)">
+      <default>[]</default>
+      <summary>Project folders: name, absolute path</summary>
+    </key>
+    <key name="terminal" type="as">
+      <default>['gnome-terminal']</default>
+      <summary>Terminal for project folders, started in the folder</summary>
+    </key>
+    <key name="editor" type="as">
+      <default>[]</default>
+      <summary>Editor for project folders, given the folder as its last argument</summary>
+    </key>
+  </schema>
+</schemalist>

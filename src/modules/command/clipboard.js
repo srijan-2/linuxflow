@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Clipboard history: text only, in memory only, never written anywhere, never logged.
+// Skips what password managers mark as secret. Event-driven: nothing runs between copies.
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+
+export const MAX_ENTRIES = 30;
+export const MAX_BYTES = 100 * 1024;
+const SECRET = 'x-kde-passwordManagerHint';
+const encoder = new TextEncoder();
+
+export class History {
+    constructor() {
+        this.entries = []; // newest first
+        this._selection = global.display.get_selection();
+        this._selection.connectObject('owner-changed', (_, type) => {
+            if (type === Meta.SelectionType.SELECTION_CLIPBOARD)
+                this._copied();
+        }, this);
+    }
+
+    destroy() {
+        this._selection.disconnectObject(this);
+        this._gone = true;
+        this.clear();
+    }
+
+    clear() {
+        this.entries.length = 0;
+    }
+
+    _copied() {
+        const clipboard = St.Clipboard.get_default();
+        const types = clipboard.get_mimetypes(St.ClipboardType.CLIPBOARD);
+        if (types.includes(SECRET) || !types.some(t => t === 'text/plain' || t.startsWith('text/plain;') || t === 'UTF8_STRING'))
+            return;
+        clipboard.get_text(St.ClipboardType.CLIPBOARD, (_, text) => {
+            if (!this._gone)
+                this.add(text);
+        });
+    }
+
+    add(text) {
+        if (typeof text !== 'string' || !text.trim() || encoder.encode(text).length > MAX_BYTES)
+            return;
+        this.entries = [text, ...this.entries.filter(t => t !== text)].slice(0, MAX_ENTRIES);
+    }
+}
