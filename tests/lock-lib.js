@@ -92,6 +92,9 @@ export const layer = () => {
 };
 export const clockShown = () => !!lookup().stateObj?._face?._content;
 
+// every text in our layer
+export const texts = (actor = layer()) => [...actor instanceof Clutter.Text ? [actor.text] : [], ...actor.get_children().flatMap(texts)];
+
 // GNOME's own lock screen, whole and with nothing of ours in it
 export function checkStock(name) {
     const d = dialog();
@@ -107,6 +110,8 @@ export async function checkPrompt(name, text = 'x') {
     const entry = () => dialog()?._authPrompt?._entry;
     const ok = await until(() => entry()?.contains(global.stage.get_key_focus()) && entry().get_text() === text, 4000);
     check(`${name}: the prompt comes, has the focus and every letter`, ok, `${entry()?.get_text().length} letters`);
+    // GNOME's own transition complains when the lock screen goes in the middle of it
+    await until(() => dialog()._adjustment.value === 1);
 }
 
 export async function pixels(name) {

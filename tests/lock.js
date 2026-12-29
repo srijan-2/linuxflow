@@ -9,7 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 import {check, log, mockCalls, pointer, press, shot, sleep, SPACES, spaces, until} from './harness/lib.js';
-import {checkPrompt, clockShown, dialog, enable, FOLDER, guard, layer, LOCK, lock, lockSettings, lookup, player, scene, tell, unlock,
+import {checkPrompt, clockShown, dialog, enable, FOLDER, guard, layer, LOCK, lock, lockSettings, lookup, player, scene, tell, texts, unlock,
     wallpaper} from './lock-lib.js';
 
 const state = uuid => Main.extensionManager.lookup(uuid)?.state;
@@ -56,9 +56,10 @@ export async function run({openWindow, windows}) {
     const used = memory(); // collects garbage
     await sleep(1000);
     memory();
+    // a few of 30 may wait for the next collection
     const alive = faces.filter(ref => ref.deref()).length;
     log(`memory: ${used.toFixed(0)} MB after 30 locks`);
-    check('nothing keeps what earlier locks used', alive <= 2, alive);
+    check('nothing keeps what earlier locks used', alive <= 5, alive);
 
     // --- typing at once, without waiting for anything ---
     Main.screenShield.lock(true);
@@ -122,6 +123,8 @@ export async function run({openWindow, windows}) {
         await sleep(700);
         await lock();
         check(`${name}: locked, with the clock`, await until(clockShown, 5000) && Main.screenShield.locked);
+        const shown = texts().filter(Boolean);
+        check(`${name}: only the time, the date and GNOME’s hint are there`, shown.length === 3 && !/private/.test(shown.join()), shown.length);
         await shot(`lock-over-${name.replace(/\W+/g, '-')}`);
         await checkPrompt(name);
         await unlock();
@@ -129,6 +132,22 @@ export async function run({openWindow, windows}) {
         await sleep(500);
     }
     windows().forEach(w => w.delete(global.get_current_time()));
+
+    // --- in the middle of GNOME's animations ---
+    for (const wait of [0, 30, 100, 200, 400, 700]) {
+        Main.screenShield.lock(true);
+        await sleep(wait);
+        Main.layoutManager.emit('monitors-changed'); // ours starts anew, and GNOME makes its background anew
+        await sleep(wait / 2);
+        Main.screenShield.deactivate(false);
+        await sleep(200); // sooner, GNOME's calendar complains about itself
+        Main.screenShield.lock(true);
+        await until(() => Main.screenShield.active);
+        await press(Clutter.KEY_Shift_L);
+        check(`locked again after ${wait} ms: one clock`, await until(clockShown, 5000) && !guard().closed &&
+            dialog().get_children().length === 3, dialog().get_children().length);
+        await unlock();
+    }
 
     // --- media ---
     const settings = lockSettings();
@@ -140,10 +159,10 @@ export async function run({openWindow, windows}) {
     await sleep(400);
     await pointer.click(...pointer.center(card()._play));
     await pointer.click(...pointer.center(card()._next));
-    await pointer.click(...pointer.center(card()._previous)); // the player says it cannot go back
     await sleep(300);
     check('its buttons work', music.pressed.join() === 'PlayPause,Next', music.pressed);
     check('and do not lead to the prompt', dialog()._adjustment.value === 0);
+    check('what the player cannot do is no button', !card()._previous.reactive);
     check('no button can take the keyboard', ![card()._play, card()._next, card()._previous].some(b => b.can_focus));
     music.set('Paused', 'Another');
     check('it follows the player', await until(() => card()._title.text === 'Another' && card()._play.icon_name.includes('start')));

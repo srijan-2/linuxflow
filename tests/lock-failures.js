@@ -206,10 +206,11 @@ export async function run() {
     await until(clockShown);
     face()._layer.destroy = boom;
     face()._stopTime = boom;
-    const {_layer: layer} = face();
+    let gone = false;
+    face()._layer.connect('destroy', () => (gone = true));
     await unlock();
     check('disable() goes on after exceptions', lookup().state === 2 && !lookup().stateObj._guard, lookup().state);
-    check('and GNOME takes the rest with its dialog', !layer.get_parent() || !layer.visible);
+    check('and GNOME takes the rest with its dialog', gone);
     await lock();
     check('the next lock is fine', await until(clockShown, 5000));
     await unlock();

@@ -10,7 +10,7 @@ import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {check, film, log, OUT, press, shot, sleep, spaces, until} from './harness/lib.js';
 import {CACHE, clockShown, desktop, dialog, difference, draw, enable, FOLDER, layer, LOCK, lock, lockSettings, lookup, pixels, player, scene,
-    tell, unlock, wallpaper} from './lock-lib.js';
+    tell, texts, unlock, wallpaper} from './lock-lib.js';
 
 const face = () => lookup().stateObj._face;
 const [WIDTH, HEIGHT] = GLib.getenv('SIZE').split(',')[0].split('x').map(Number);
@@ -76,20 +76,34 @@ export async function run() {
         await unlock();
         return [got, {x: Math.floor(box.origin.x), y: Math.floor(box.origin.y), width: Math.ceil(box.size.width), height: Math.ceil(box.size.height)}];
     };
+    // GNOME alone draws the password field in one of two heights, by chance: both are taken, and ours is compared to
+    // the one of the same height.
+    const both = async name => {
+        const found = new Map();
+        for (let i = 0; i < 20 && found.size < 2; i++) {
+            const [got, box] = await prompt(`${name}-${found.size}`);
+            found.set(JSON.stringify(box), [got, box]);
+        }
+        return found;
+    };
     await until(() => lookup());
     Main.extensionManager.disableExtension(LOCK);
-    await prompt('lock-prompt-first'); // the very first one of a session has another height, with GNOME alone
-    const [without, area] = await prompt('lock-prompt-without');
+    const without = await both('lock-prompt-without');
     await enable();
+    const withOurs = await both('lock-prompt-with');
     const {digits} = await import(lookup().dir.get_child('clock.js').get_uri());
     const {contrast} = await import(lookup().dir.get_child('ui/tokens.js').get_uri());
-    const [withOurs, area2] = await prompt('lock-prompt-with');
-    const same = difference(without, withOurs, area);
-    check('the prompt is where GNOME puts it', JSON.stringify(area) === JSON.stringify(area2), JSON.stringify([area, area2]));
-    check('and is GNOME’s pixel for pixel', same.max === 0, JSON.stringify(same));
-    const everything = difference(without, withOurs);
-    check('and so is everything around it', everything.max === 0, JSON.stringify(everything));
-    log(`prompt ${JSON.stringify(area)}: largest difference ${same.max}, whole screen ${everything.max}`);
+    check('the prompt is where GNOME puts it', withOurs.size === 2 && [...withOurs.keys()].every(place => without.has(place)),
+        `${[...without.keys()]} ${[...withOurs.keys()]}`);
+    for (const [place, [got, area]] of withOurs) {
+        const [stock] = without.get(place) ?? [];
+        if (!stock)
+            continue;
+        const [inside, everything] = [difference(stock, got, area), difference(stock, got)];
+        check(`${area.height} high: it is GNOME’s pixel for pixel, and so is everything around it`,
+            inside.max === 0 && everything.max === 0, JSON.stringify([inside, everything]));
+        log(`prompt ${place}: largest difference ${inside.max}, whole screen ${everything.max}`);
+    }
 
     // --- the picture ---
     const before = await pixels(`lock-desktop-${tag}`);
@@ -212,6 +226,7 @@ export async function run() {
             post(`App ${i}`, 'secret text');
         await sleep(600);
         await shot(`lock-news-many-${name}-${tag}`);
+        check(`${name}: nothing of a notification is in ours`, !/secret|App/.test(texts().join()));
         const news = dialog()._notificationsBox.get_allocation_box().y1;
         const last = Math.max(...face()._rows.map(row => row.get_transformed_position()[1] + row.height * 0.8));
         check(`${name}: a long list does not run into the clock`, last < news, `${last} ${news}`);

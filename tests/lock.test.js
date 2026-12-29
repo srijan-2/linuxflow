@@ -61,3 +61,18 @@ check('12 hours', read(' 9∶41 PM') === '9|41|PM', read(' 9∶41 PM'));
 check('half of the day first', read('오후 3:05') === '3|05|오후', read('오후 3:05'));
 check('Arabic digits', read('٠٩∶٤١') === '٠٩|٤١|');
 check('not a time', parts('--') === null);
+
+// --- the rules of docs/SECURITY.md that the source itself can show ---
+const code = [];
+for (const info of root.get_child('lock').enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null)) {
+    if (info.get_name().endsWith('.js'))
+        code.push([info.get_name(), new TextDecoder().decode(root.get_child('lock').get_child(info.get_name()).load_contents(null)[1])]);
+}
+const forbidden = new RegExp(['_authPrompt', '_promptBox', '_userVerifier', 'PasswordEntry', 'St\\.Entry', 'key[-_]press', 'key[-_]release',
+    'captured[-_]event', 'pushModal', 'stage\\.grab', 'grab_key_focus', 'set_key_focus', 'addKeybinding', 'deactivate', 'spawn', 'Subprocess',
+    'eval\\(', 'Function\\(', 'Soup', 'Clipboard', 'get_title', 'get_window_actors'].join('|'));
+check('there is code to look at', code.length >= 8, code.length);
+for (const [name, text] of code)
+    check(`${name}: no prompt, keys, grabs, unlocking, commands, clipboard or windows`, !forbidden.test(text), forbidden.exec(text)?.[0]);
+const {'session-modes': modes} = JSON.parse(new TextDecoder().decode(root.resolve_relative_path('lock/metadata.json').load_contents(null)[1]));
+check('runs on the lock screen only', modes.join() === 'unlock-dialog', modes);
