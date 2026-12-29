@@ -5,6 +5,8 @@
 // expect: what the monitors showed is unreadable
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 
@@ -216,6 +218,36 @@ export async function run() {
     check('undone without the Shell', undo.get_successful() && untouched());
     await off();
 
+    // --- another module that overrides the same method (Motion does) comes and goes in any order
+    const gnome = Main.wm._workspaceAnimation, controller = gnome.constructor.prototype, stock = controller._prepareWorkspaceSwitch;
+    const other = new InjectionManager();
+    let called = 0;
+    const override = () => other.overrideMethod(controller, '_prepareWorkspaceSwitch', original => function (...args) {
+        called++;
+        original.call(this, ...args);
+    });
+    const sliding = async () => {
+        gnome.animateSwitch(0, 1, Meta.MotionDirection.RIGHT, () => {});
+        const monitors = gnome._switchData.monitors.map(group => group.index).join();
+        await until(() => !gnome._switchData);
+        return `${monitors} ${called}`;
+    };
+    mutter.set_boolean(ONLY, false); // so that GNOME by itself slides both
+    override();
+    await on();
+    const seen = [await sliding()];
+    other.clear();
+    seen.push(await sliding());
+    override();
+    seen.push(await sliding());
+    await off();
+    seen.push(await sliding());
+    other.clear();
+    seen.push(await sliding());
+    check('another override comes and goes', seen.join() === '0 1,0 1,0 2,0,1 3,0,1 3' && controller._prepareWorkspaceSwitch === stock &&
+        !Object.hasOwn(gnome, '_prepareWorkspaceSwitch'), seen.join(' | '));
+    mutter.reset(ONLY);
+
     // --- leaves nothing behind; off in the middle of everything
     const count = () => [Main.uiGroup.get_n_children(), global.window_group.get_n_children(), Main.wm._workspaceAnimation._swipeTracker.enabled].join();
     const children = count();
@@ -265,7 +297,7 @@ export async function run() {
     st.inhibit_animations();
     new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_double('text-scaling-factor', 1.5);
     new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'}).set_boolean('high-contrast', true);
-    await sleep(500);
+    await sleep(2000); // the panel grows, and with it what is maximised
     await over(1);
     await still('no animations', 0, next);
     check('it switches all the same', show(1) === 1 && !module()._view._group, show(1));

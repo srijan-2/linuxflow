@@ -40,16 +40,17 @@ export class View {
             !SecondaryMonitorDisplay?.prototype._updateWorkspacesView || !Workspace?.prototype._isMyWindow)
             throw new Error('This GNOME Shell draws workspaces differently');
 
-        // GNOME slides all monitors: leave only the main one
-        this._injections.overrideMethod(controller, '_prepareWorkspaceSwitch', original => function (...args) {
+        // GNOME slides all monitors: leave only the main one. On the object, not the class: Motion overrides the class,
+        // and of two overrides there the first to go takes the other along.
+        Main.wm._workspaceAnimation._prepareWorkspaceSwitch = function (...args) {
             const fresh = !this._switchData;
-            original.call(this, ...args);
+            controller._prepareWorkspaceSwitch.call(this, ...args);
             if (!fresh || !monitors.on)
                 return;
             const {monitors: groups} = this._switchData;
             this._switchData.monitors = groups.filter(group => monitors.isMain(group.index));
             groups.filter(group => !monitors.isMain(group.index)).forEach(group => group.destroy());
-        });
+        };
 
         // Swipes on another monitor are ours. GNOME's handlers were bound long ago, so they cannot be overridden;
         // they are held back and called from here for the main monitor.
@@ -112,6 +113,7 @@ export class View {
                 GObject.signal_handlers_unblock_matched(this._tracker, {signalId});
         }
         this._ids = this._tracker = null;
+        delete Main.wm._workspaceAnimation?._prepareWorkspaceSwitch; // ours; the class has GNOME's
         this._injections?.clear();
     }
 
