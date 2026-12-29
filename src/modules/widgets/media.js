@@ -11,7 +11,11 @@ export class Media extends Card {
         super('media', size);
         this._none = new St.Label({text: 'No player is running', style_class: 'sp-soft', y_expand: true});
         this.actor.add_child(this._none);
-        this._players = new Players(this.actor, () => (this._none.visible = !this._players.any));
+        this._players = new Players(this.actor, () => {
+            const rows = this._players.shown;
+            this._none.visible = !rows.length;
+            rows.forEach(row => row.stack(rows.length === 1)); // two players only fit side by side with their buttons
+        });
         this._players.enable();
     }
 

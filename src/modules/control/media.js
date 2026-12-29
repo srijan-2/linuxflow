@@ -57,6 +57,23 @@ export class Row {
         this.update();
     }
 
+    // Buttons on a line of their own: the Widgets module has more height than width for one player.
+    stack(on) {
+        if (on === this.actor.vertical)
+            return;
+        this.actor.vertical = on;
+        const line = on ? new St.BoxLayout({style_class: 'sp-control-media-row', x_align: Clutter.ActorAlign.CENTER}) : this.actor;
+        const old = this._prev.get_parent();
+        if (on)
+            this.actor.add_child(line);
+        for (const b of [this._prev, this._play, this._next]) {
+            old.remove_child(b);
+            line.add_child(b);
+        }
+        if (!on)
+            old.destroy();
+    }
+
     update() {
         const {player} = this;
         const art = artFile(player.trackCoverUrl);
@@ -123,8 +140,12 @@ export class Players {
         this._rows = this._watch = this._cancel = null;
     }
 
+    get shown() {
+        return [...this._rows?.values() ?? []].filter(row => row.actor.visible);
+    }
+
     get any() {
-        return [...this._rows?.values() ?? []].some(row => row.actor.visible);
+        return this.shown.length > 0;
     }
 
     _add(name) {

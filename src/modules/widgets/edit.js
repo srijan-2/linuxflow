@@ -122,8 +122,11 @@ export class Edit {
         bar.add_child(this._note);
         this._bar = bar;
         this._shield.add_child(bar);
-        const place_ = () => bar.set_position(Math.round(monitor.x + (monitor.width - bar.width) / 2), this._w.geometry.gy);
+        // in the middle: widgets are placed from the edges and corners, so that is where it is least in their way
+        const place_ = () => bar.set_position(Math.round(monitor.x + (monitor.width - bar.width) / 2),
+            Math.round(monitor.y + (monitor.height - bar.height) / 2));
         bar.connect('notify::width', place_);
+        bar.connect('notify::height', place_);
     }
 
     // After any change: handles and the add list follow the cards
