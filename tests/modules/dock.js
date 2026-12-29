@@ -192,6 +192,10 @@ export async function run({windows}) {
     await press(Clutter.KEY_Delete);
     check('Delete closes one', await until(() => count('Files') === 4 && cards().length === 2), count('Files'));
     check('and the keyboard stays there', await until(() => bar()._previews.focused), String(global.stage.key_focus));
+    await key(Clutter.KEY_Delete, true);
+    await sleep(1500); // long enough for the key to repeat many times
+    await key(Clutter.KEY_Delete, false);
+    check('holding it down closes one, not all', await until(() => count('Files') === 3 && cards().length === 1), count('Files'));
     await press(Clutter.KEY_Escape);
     check('Esc goes back to the icon', await until(() => !bar()._previews.item && on('Files')), String(global.stage.key_focus));
     await press(Clutter.KEY_Menu);

@@ -12,10 +12,10 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {cleanName} from './layout.js';
+import {savedText} from './store.js';
 
 const count = windows => `${windows} ${windows === 1 ? 'window' : 'windows'}`;
-const when = iso => Number.isNaN(Date.parse(iso)) ? 'an unknown day'
-    : GLib.DateTime.new_from_unix_local(Date.parse(iso) / 1000).format('%-d %B at %H:%M');
+const when = iso => savedText(iso, '%-d %B at %H:%M') || 'an unknown day';
 
 export const Indicator = GObject.registerClass(
 class SpacesIndicator extends PanelMenu.Button {

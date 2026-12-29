@@ -9,11 +9,15 @@ export const MAX_BYTES = 100 * 1024;
 const SECRET = 'x-kde-passwordManagerHint';
 const encoder = new TextEncoder();
 
+// What was copied last is a secret. Outlives the history, which goes at every screen lock while the clipboard does not.
+let secret = false;
+
 export class History {
     constructor() {
         this.entries = []; // newest first
         this._selection = global.display.get_selection();
         this._turn = 0;
+        secret ||= St.Clipboard.get_default().get_mimetypes(St.ClipboardType.CLIPBOARD).includes(SECRET);
         this._selection.connectObject('owner-changed', (_, type, source) => {
             if (type === Meta.SelectionType.SELECTION_CLIPBOARD)
                 this._copied(source);
@@ -38,8 +42,8 @@ export class History {
         const types = clipboard.get_mimetypes(St.ClipboardType.CLIPBOARD);
         // When the app that copied a secret quits, Mutter offers the same text again without the mark.
         // shortcut: what Spaces itself copies right after a secret is not remembered either, both look the same.
-        this._secret = types.includes(SECRET) || !!this._secret && source instanceof Meta.SelectionSourceMemory;
-        if (this._secret || !types.some(t => t === 'text/plain' || t.startsWith('text/plain;') || t === 'UTF8_STRING'))
+        secret = types.includes(SECRET) || secret && source instanceof Meta.SelectionSourceMemory;
+        if (secret || !types.some(t => t === 'text/plain' || t.startsWith('text/plain;') || t === 'UTF8_STRING'))
             return;
         clipboard.get_text(St.ClipboardType.CLIPBOARD, (_, text) => {
             if (!this._gone && turn === this._turn) // else this may be the text of the next copy, which could be a secret

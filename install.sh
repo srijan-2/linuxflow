@@ -8,7 +8,10 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p -m 700 "$data/spaces"
 # one-time safety copy of all settings, taken before Spaces has ever run
-[ -e "$data/spaces/pre-install.dconf" ] || (umask 077; dconf dump / > "$data/spaces/pre-install.dconf")
+if [ ! -e "$data/spaces/pre-install.dconf" ]; then
+  (umask 077; dconf dump / > "$tmp/settings") # moved when complete: a failed dump must not count as done
+  mv "$tmp/settings" "$data/spaces/pre-install.dconf"
+fi
 
 "$here/package.sh" "$tmp" >/dev/null
 for uuid in spaces@antimatter-labs spaces-lock@antimatter-labs; do

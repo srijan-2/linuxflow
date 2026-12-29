@@ -4,6 +4,7 @@
 // A modal grab is held from open() until close() starts, whatever happens in between.
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
@@ -18,6 +19,7 @@ const WIDTH = 640;
 const PAGE = 6;
 const SHOWN = 20; // rows; about nine fit, and each costs time on every key
 const ICON = 28;
+const SETTLE = 500 * 1000; // us
 const KEYS = '↑ ↓ choose · Enter opens · Esc closes';
 const HINT = 'Type to search · = calculates · clip + space for the clipboard';
 
@@ -361,6 +363,7 @@ export class Palette {
     // The confirmation takes the place of the list. Cancel is what Enter does until the user chooses otherwise.
     _ask(item) {
         const {title, body, label: yes} = item.confirm;
+        const asked = GLib.get_monotonic_time();
         this._confirm = {item, yes: false};
         this._entry.visible = this._scroll.visible = this._message.visible = false;
         const box = new St.BoxLayout({vertical: true, style_class: 'sp-command-confirm', accessible_role: Atk.Role.ALERT, accessible_name: title});
@@ -369,7 +372,12 @@ export class Palette {
         const buttons = new St.BoxLayout({style_class: 'sp-command-buttons', x_align: Clutter.ActorAlign.END});
         const make = (text, yesValue) => {
             const button = new St.Button({style_class: 'sp-button', label: text, reactive: true, accessible_name: text});
-            button.connect('clicked', () => (yesValue ? this._finish(item, false) : this._cancelConfirm()));
+            button.connect('clicked', () => {
+                if (!yesValue)
+                    this._cancelConfirm();
+                else if (GLib.get_monotonic_time() - asked > SETTLE) // else the second half of a double click on the row
+                    this._finish(item, false);
+            });
             buttons.add_child(button);
             return button;
         };

@@ -31,6 +31,7 @@ fetch() {
 mkdir -p "$target"
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
+cd "$temporary" # Python would import a file called numpy.py from wherever this was started
 echo "Python environment…"
 # Ubuntu leaves pip out of its venv module, so a fixed version is fetched and used from its own archive
 pip=pip-26.3.1-py3-none-any.whl

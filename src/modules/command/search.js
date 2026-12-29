@@ -73,7 +73,7 @@ export class RemoteSearch {
                 run: () => provider.activateResult(meta.id, terms),
             })).filter(item => item.title));
         } catch (e) {
-            console.warn(`Spaces: command search source failed: ${e.message}`);
+            console.warn(`Spaces: search provider ${provider.id} failed (${e.name})`); // its message may hold file names
         }
     }
 }

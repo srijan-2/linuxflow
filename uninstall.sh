@@ -19,4 +19,5 @@ gjs -m "$here/src/restore.js" "$tmp"
 
 echo "Spaces removed and GNOME workspace settings restored."
 echo "Full pre-install settings copy: $data/spaces/pre-install.dconf"
+[ ! -d "$data/spaces/profiles" ] || echo "Your profiles, with window titles, are still in $data/spaces/profiles. Delete that folder if you do not want them."
 [ ! -d "$data/spaces/depth" ] || echo "The depth model is still there. Remove it with: sh $here/src/modules/depth/helper/setup.sh --remove"

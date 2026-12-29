@@ -5,7 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
-import {Store} from '../store.js';
+import {savedText, Store} from '../store.js';
 
 // settings: the main ones and those of the profiles
 export function profilesPage(window, settings, own) {
@@ -104,10 +104,10 @@ export function profilesPage(window, settings, own) {
 }
 
 function profileRow(window, store, {id, name, savedAt, windows, login}, attempt) {
-    const time = Date.parse(savedAt);
+    const time = savedText(savedAt, '%-d %B %Y, %H:%M');
     const row = new Adw.ActionRow({title: name, use_markup: false, subtitle: [
         `${windows} ${windows === 1 ? 'window' : 'windows'}`,
-        Number.isNaN(time) ? '' : `saved ${GLib.DateTime.new_from_unix_local(time / 1000).format('%-d %B %Y, %H:%M')}`,
+        time && `saved ${time}`,
         login ? 'restored at login' : '',
     ].filter(Boolean).join(' · ')});
 

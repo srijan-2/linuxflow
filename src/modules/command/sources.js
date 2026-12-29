@@ -13,7 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import {calculate} from './calc.js';
-import {cleanCommands, cleanProjects} from './commands.js';
+import {argvText, cleanCommands, cleanProjects} from './commands.js';
 import {fold} from './rank.js';
 
 export const SOURCES = ['apps', 'windows', 'workspaces', 'profiles', 'actions', 'system', 'files', 'calculator', 'clipboard',
@@ -254,10 +254,10 @@ function commands(c) {
         items(q) {
             if (!q)
                 return [];
-            return cleanCommands(c.settings.get_value('commands').deepUnpack()).map(({name, argv, ask}) => ({
-                id: `cmd:${name}`, title: name, keywords: 'run command', icon: 'utilities-terminal-symbolic',
+            return cleanCommands(c.settings.get_value('commands').deepUnpack()).map(({name, argv, ask}, i) => ({
+                id: `cmd:${i}:${name}`, title: name, keywords: 'run command', icon: 'utilities-terminal-symbolic',
                 subtitle: ask ? 'Own command · asks first' : 'Own command',
-                confirm: ask ? {title: `Run “${name}”?`, body: `This starts ${argv[0]}.`, label: 'Run'} : null,
+                confirm: ask ? {title: `Run “${name}”?`, body: `This starts: ${argvText(argv).slice(0, 300)}`, label: 'Run'} : null,
                 run: () => spawn(argv),
             }));
         },
@@ -274,8 +274,8 @@ function projects(c) {
             const program = key => (a => (a.length ? a : null))(c.settings.get_strv(key).filter(Boolean));
             const terminal = program('terminal');
             const editor = program('editor');
-            for (const {name, path} of cleanProjects(c.settings.get_value('projects').deepUnpack())) {
-                const open = (how, run) => list.push({id: `project:${name}:${how}`, title: `${name} · ${how}`, keywords: `${name} project folder ${how}`,
+            for (const [i, {name, path}] of cleanProjects(c.settings.get_value('projects').deepUnpack()).entries()) {
+                const open = (how, run) => list.push({id: `project:${i}:${name}:${how}`, title: `${name} · ${how}`, keywords: `${name} project folder ${how}`,
                     subtitle: 'Project folder', icon: 'folder-symbolic', run: () => {
                         if (GLib.file_test(path, GLib.FileTest.IS_DIR))
                             run();

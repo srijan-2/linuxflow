@@ -107,7 +107,7 @@ export class Command {
             }
             (alt ? item.alt : item).run();
         } catch (e) {
-            logError(e, 'Spaces: command could not run a result');
+            console.warn(`Spaces: command could not run a result (${e.name})`); // the message may hold a path or a name
             Main.notifyError('Spaces', 'That could not be done.');
         }
     }

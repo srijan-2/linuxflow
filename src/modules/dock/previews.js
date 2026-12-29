@@ -181,7 +181,8 @@ export class Previews {
         card.connect('key-press-event', (_, event) => {
             if (event.get_key_symbol() !== Clutter.KEY_Delete)
                 return Clutter.EVENT_PROPAGATE;
-            close();
+            if (!(event.get_flags() & Clutter.EventFlags.FLAG_REPEATED)) // one press, one window
+                close();
             return Clutter.EVENT_STOP;
         });
         window.connectObject('notify::title', named, 'unmanaging', () => {

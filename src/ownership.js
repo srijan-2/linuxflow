@@ -40,7 +40,7 @@ export function restore(settings) {
     try {
         saved = JSON.parse(text);
     } catch (e) {
-        console.warn(`Spaces: unreadable snapshot, GNOME settings left as they are: ${text}`);
+        console.warn('Spaces: unreadable snapshot, GNOME settings left as they are');
     }
 
     const put = (s, key, value, set) => value === null ? s.reset(key) : set(key, value);

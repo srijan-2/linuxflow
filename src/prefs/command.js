@@ -91,7 +91,7 @@ function listGroup(page, window, o, settings, toast) {
         rows.forEach(r => group.remove(r));
         const items = o.clean(settings.get_value(o.key).deepUnpack());
         rows = items.map((item, i) => {
-            const row = new Adw.ActionRow({title: o.title_of(item), subtitle: o.subtitle_of(item), subtitle_lines: 1});
+            const row = new Adw.ActionRow({use_markup: false, title: o.title_of(item), subtitle: o.subtitle_of(item), subtitle_lines: 1});
             const del = new Gtk.Button({icon_name: 'user-trash-symbolic', tooltip_text: 'Remove', valign: Gtk.Align.CENTER, css_classes: ['flat']});
             del.update_property([Gtk.AccessibleProperty.LABEL], [`Remove ${o.title_of(item)}`]);
             del.connect('clicked', () => settings.set_value(o.key, new GLib.Variant(o.type, o.remove(items, i))));

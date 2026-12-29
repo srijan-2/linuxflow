@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Several profiles with real GTK clients. First run: two monitors, everything from saving to preferences.
 // Second run: a new login (same HOME) with a smaller screen and the second monitor gone.
-// run: SIZE=1920x1080,1280x720 SPIKE_HOME=/tmp/spaces-test-profiles
-// run: SIZE=1280x720 SPIKE_HOME=/tmp/spaces-test-profiles
+// run: SIZE=1920x1080,1280x720 KEEP=1
+// run: SIZE=1280x720 KEEP=1
 // expect: unreadable layout|part could not be|test failure, expected
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -515,5 +515,4 @@ async function secondLogin() {
     await toggle(SPACES, false);
     check('nothing is left behind', !session._timers.size && !Main.uiGroup.get_children().some(c => c.style_class?.includes('spaces-restore')) &&
         !Main.ctrlAltTabManager._items.some(i => i.name === 'Restored windows'));
-    GLib.spawn_command_line_sync('rm -rf /tmp/spaces-test-profiles/data /tmp/spaces-test-profiles/config');
 }

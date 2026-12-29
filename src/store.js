@@ -6,6 +6,10 @@ import GLib from 'gi://GLib';
 
 import {cleanName, forExport, MAX_FILE, parse, parseImport, uniqueName} from './layout.js';
 
+// When a profile was saved, for people. Empty if nobody can tell: a file may say year 12345, which Date can and GLib cannot.
+export const savedText = (iso, format) =>
+    Number.isNaN(Date.parse(iso)) ? '' : GLib.DateTime.new_from_unix_local(Date.parse(iso) / 1000)?.format(format) ?? '';
+
 const ID = /^[\w-]{1,64}$/; // also keeps an id from being a path
 
 export class Store {
@@ -119,7 +123,9 @@ export class Store {
     get login() {
         if (!this._settings.get_boolean('auto-restore'))
             return null;
-        return this._own.get_string('login') || this.current;
+        // only one that was used, never the newest: the date in an imported file is a stranger's
+        const id = this._own.get_string('login') || this._own.get_string('last');
+        return this._scan().some(([known]) => known === id) ? id : null;
     }
 
     // null: none. '': whichever was used last.
@@ -145,7 +151,7 @@ export class Store {
             throw new Error('the file is too large to be a profile');
         const profile = parseImport(decode(file));
         const name = profile.name || file.get_basename().replace(/\.json$/, '');
-        return this.write(GLib.uuid_string_random(), {...profile, name: this._unique(name)});
+        return this.write(GLib.uuid_string_random(), {...profile, name: this._unique(name), savedAt: new Date().toISOString()});
     }
 
     _get(id) {
@@ -217,7 +223,7 @@ export class Store {
             return;
         const profile = this._read(old);
         if (profile)
-            this.write('first', {...profile, name: 'My layout'});
+            this.current = this.write('first', {...profile, name: 'My layout'});
     }
 }
 

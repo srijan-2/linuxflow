@@ -229,7 +229,8 @@ export class Shelf {
         } else if (symbol === Clutter.KEY_F2) {
             this._actions.rename(index);
         } else if (symbol === Clutter.KEY_Delete) {
-            this._actions.delete(index);
+            if (!(event.get_flags() & Clutter.EventFlags.FLAG_REPEATED)) // one press, one workspace
+                this._actions.delete(index);
         } else {
             return Clutter.EVENT_PROPAGATE; // Tab, Esc and typing to search stay GNOME's
         }

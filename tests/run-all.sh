@@ -3,6 +3,7 @@
 # The whole suite, or with an argument only the parts whose name contains it: tests/run-all.sh dock
 # Module tests (tests/modules/*.js) may say how to run them, one line per run:
 #   // run: SIZE=1920x1080,1280x720 EXTRA=ubuntu-dock@ubuntu.com
+# KEEP=1 there: all such runs of one file share a home, fresh each time, like logins one after the other;
 # and one line for a log message the test provokes on purpose (extended regular expression):
 #   // expect: dock could not start
 set -eu
@@ -65,7 +66,11 @@ for test in "$root"/tests/modules/*.js; do
     expected=$(sed -n 's,^// expect: *,,p' "$test")
     while read -r setup <&3; do
         # shellcheck disable=SC2086
-        if wanted "module $name $setup"; then (for v in $setup; do export "${v?}"; done; shell "$test" "$expected"); fi
+        if wanted "module $name $setup"; then (
+            for v in $setup; do export "${v?}"; done
+            if [ -n "${KEEP:-}" ]; then export SPIKE_HOME="$T/kept-$name"; mkdir -p "$SPIKE_HOME"; fi
+            shell "$test" "$expected"
+        ); fi
     done 3< "$T/runs"
 done
 [ $count -gt 0 ] || { echo "nothing is called \"$only\""; exit 1; }

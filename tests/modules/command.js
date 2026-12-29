@@ -481,7 +481,7 @@ async function clipboard() {
     await setClip('alpha one');
     await setClip('beta two');
     await setClip('alpha one');
-    const hist = ctx.module._env.history;
+    let hist = ctx.module._env.history;
     check('newest first, no duplicates', hist.entries.join() === 'alpha one,beta two', hist.entries.join());
     await setClip(' ');
     await setClip('x'.repeat(101 * 1024));
@@ -535,6 +535,26 @@ new GLib.MainLoop(null, false).run();`);
             check('and it is not remembered then either', !hist.entries.some(t => t.includes('s3cret')), hist.entries.length);
         }
     }
+    // a screen lock ends the history; the secret stays on the clipboard, and its app may quit before or after the unlock
+    for (const quitsWhileLocked of [false, true]) {
+        const proc = launcher.spawnv(['gjs', '-m', copier, 'secret']);
+        await sleep(3000);
+        ctx.ext._modules._stop('command');
+        if (quitsWhileLocked)
+            proc.force_exit();
+        await sleep(500);
+        ctx.ext._modules._sync('command');
+        ctx.module = ctx.ext._modules.get('command');
+        proc.force_exit();
+        await sleep(1000);
+        check(`a secret from before the lock is not remembered, its app quits ${quitsWhileLocked ? 'meanwhile' : 'later'}`,
+            await clipboardText() === 's3cret-value' && !ctx.module._env.history.entries.length, ctx.module._env.history.entries.length);
+    }
+    hist = ctx.module._env.history;
+    await setClip('gamma three');
+    check('what is copied next is', hist.entries.join() === 'gamma three', hist.entries.length);
+    launcher.spawnv(['gjs', '-m', copier, 'secret']);
+    await sleep(3000);
     // the clipboard changes hands while the text of the first copy is still on its way
     const before = hist.entries.length;
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'first');
@@ -575,6 +595,7 @@ async function commands() {
         ['Touch asked', ['touch', `${tmp}/asked`], true],
         ['Missing tool', ['no-such-program-xyz'], false],
         ['', [], false], ['Broken', [''], false],
+        ['Twin', ['touch', `${tmp}/twin-1`], false], ['Twin', ['touch', `${tmp}/twin-2`], true],
     ]));
     settings.set_value('projects', v('a(ss)', [['Alpha', project], ['Relative', 'nowhere'], ['Gone', `${tmp}/gone`]]));
     settings.set_strv('terminal', ['sh', '-c', `pwd > ${tmp}/terminal`]);
@@ -583,6 +604,19 @@ async function commands() {
     check('own commands are listed, broken ones are not', titles()[0] === 'Touch plain' && !titles().includes('Broken'), titles().join());
     await press(Clutter.KEY_Return);
     check('runs without a shell', await until(() => GLib.file_test(`${tmp}/plain`, GLib.FileTest.EXISTS), 2000));
+    await open('twin');
+    const twins = palette()._items.filter(i => i.title === 'Twin');
+    check('two commands of the same name are two', twins.length === 2 && twins[0].id !== twins[1].id, twins.map(i => i.id).join());
+    const second = palette()._items.findIndex(i => i.title === 'Twin' && i.confirm);
+    palette()._select(second);
+    await press(Clutter.KEY_Return);
+    check('the chosen one asks, saying all that it runs', palette()._confirm?.item.confirm.body === `This starts: touch ${tmp}/twin-2`, palette()._confirm?.item.confirm.body);
+    palette()._confirm.ok.emit('clicked', 1); // the second half of a double click
+    await sleep(700);
+    check('a double click does not confirm', !!palette()._confirm && !GLib.file_test(`${tmp}/twin-2`, GLib.FileTest.EXISTS));
+    palette()._confirm.ok.emit('clicked', 1);
+    check('a later click does, and the other one never ran', await until(() => GLib.file_test(`${tmp}/twin-2`, GLib.FileTest.EXISTS), 2000) &&
+        !GLib.file_test(`${tmp}/twin-1`, GLib.FileTest.EXISTS));
     await open('missing tool');
     await press(Clutter.KEY_Return);
     check('a missing program gives a plain message', await until(() => /was not found/.test(notices()), 2000), notices());

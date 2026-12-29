@@ -240,8 +240,8 @@ export class Session {
             if (open.some(hasApp(appId))) {
                 if (!this._askForWindows(app, items.length))
                     this._give(items, 'partial', 'the app is open with fewer windows');
-            } else if (!app) {
-                this._give(items, 'failed', appId && !appId.startsWith('window:')
+            } else if (!app?.get_app_info()?.should_show()) { // a hidden one is a helper, not something to open
+                this._give(items, 'failed', !app && appId && !appId.startsWith('window:')
                     ? 'not installed' : 'this app cannot be reopened');
             } else {
                 launch.push(app);
