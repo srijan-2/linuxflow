@@ -29,9 +29,9 @@ export class Flow {
         this._recent.enable();
 
         const make = {
-            'edge-drag': () => new EdgeDrag(workspaces),
+            'edge-drag': () => new EdgeDrag(workspaces, () => this._context.module('monitors')),
             'workspace-search': () => new WorkspaceSearch(workspaces),
-            'assign-apps': () => new Assign(this._context, settings, w => this.homeOf(w)),
+            'assign-apps': () => new Assign(this._context, settings),
             'fullscreen-workspaces': () => new FullscreenWorkspaces(this._context, settings),
             'recent-order': () => new RecentOrder(this._context, w => this.homeOf(w) !== w),
         };

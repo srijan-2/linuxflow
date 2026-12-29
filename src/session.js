@@ -44,7 +44,10 @@ export class Session {
         this.running = false;
         this.name = ''; // of the profile being restored
         this.parked = null; // {windows, workspace (name)} moved out of the way by the last restore
-        this.homeOf = workspace => workspace; // the lasting workspace behind a temporary one; see modules/flow/fullscreen.js
+        // the lasting workspace behind a temporary one (modules/flow/fullscreen.js), and with a window, the one it is
+        // shown on (modules/monitors.js); and the other way round
+        this.homeOf = workspace => workspace;
+        this.placeFor = workspace => workspace;
     }
 
     destroy() {
@@ -149,7 +152,7 @@ export class Session {
         const screens = this._screens.list();
         const lasting = allWorkspaces().filter(workspace => this.homeOf(workspace) === workspace);
         const windows = open.map(({window, app}) => ({
-            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace())),
+            ...describe(window, app, screens), workspace: lasting.indexOf(this.homeOf(window.get_workspace(), window)),
         }));
         this._store.write(id, {
             version: 2,
@@ -373,7 +376,8 @@ export class Session {
         }
         const place = findPlace(saved, this._screens.list());
         // a fullscreen window on its temporary workspace is where it belongs
-        const workspace = this.homeOf(window.get_workspace()) === item.workspace ? window.get_workspace() : item.workspace;
+        const right = window.get_monitor() === place.monitor && this.homeOf(window.get_workspace(), window) === item.workspace;
+        const workspace = right ? window.get_workspace() : this.placeFor(item.workspace, place.monitor);
         const gone = !allWorkspaces().includes(workspace);
         const off = gone ? ['workspace'] : differences(window, saved, workspace, place);
         if (off.length && !gone && tries) {

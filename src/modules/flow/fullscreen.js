@@ -14,7 +14,8 @@ const SETTLE = 400; // ms: GNOME's own animation is over, and a video toggled by
 const MAX_WORKSPACES = 36; // Mutter's limit
 
 export class FullscreenWorkspaces {
-    constructor({workspaces, session}, settings) {
+    constructor({workspaces, session, module}, settings) {
+        this._module = module;
         this._workspaces = workspaces;
         this._session = session;
         this._settings = settings;
@@ -118,7 +119,7 @@ export class FullscreenWorkspaces {
         const from = window.get_workspace();
         if (!ws.active || ws.count >= MAX_WORKSPACES || this._session.running || !from ||
             window.window_type !== Meta.WindowType.NORMAL || window.get_transient_for() ||
-            window.is_on_all_workspaces() || !window.get_frame_rect().width)
+            window.is_on_all_workspaces() || !window.get_frame_rect().width || this._elsewhere(window))
             return;
         const origin = this.homeOf(from);
         const own = global.workspace_manager.append_new_workspace(false, global.get_current_time());
@@ -127,6 +128,11 @@ export class FullscreenWorkspaces {
         this._records.push({id: ws.id(own.index()), origin: ws.id(origin.index()), window: window.get_id()});
         this._save();
         this._take(window, from, own);
+    }
+
+    // shortcut: not on a second monitor with a workspace of its own, until temporary workspaces know about monitors
+    _elsewhere(window) {
+        return !(this._module('monitors')?.isMain(window.get_monitor()) ?? true);
     }
 
     // window: the one to bring home, null if it is gone

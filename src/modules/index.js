@@ -7,6 +7,7 @@ import {Depth} from './depth.js';
 import {Dock} from './dock.js';
 import {Flow} from './flow.js';
 import {Glass} from './glass.js';
+import {Monitors} from './monitors.js';
 import {Motion} from './motion.js';
 import {Tiling} from './tiling.js';
 
@@ -19,4 +20,5 @@ export const MODULES = {
     command: Command,
     control: Control,
     depth: Depth,
+    monitors: Monitors,
 };

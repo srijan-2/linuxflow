@@ -17,8 +17,10 @@ const REPEAT = 1100; // and before each one after that: long enough to see where
 const TRACK = {width: 12, height: 220};
 
 export class EdgeDrag {
-    constructor(workspaces) {
+    // monitors(): the module that gives every monitor a workspace of its own, or null
+    constructor(workspaces, monitors) {
         this._workspaces = workspaces;
+        this._monitors = monitors;
     }
 
     enable() {
@@ -48,7 +50,7 @@ export class EdgeDrag {
         this._cancel();
     }
 
-    // -> {direction, monitor, y} at an end of the desktop, else null
+    // -> {direction, index, monitor, y} at an end of the desktop, else null
     _edge() {
         const [x, y] = global.get_pointer();
         const index = global.display.get_current_monitor();
@@ -56,12 +58,12 @@ export class EdgeDrag {
         const direction = !monitor ? null : x <= monitor.x ? 'LEFT' : x >= monitor.x + monitor.width - 1 ? 'RIGHT' : null;
         if (!direction || global.display.get_monitor_neighbor_index(index, Meta.DisplayDirection[direction]) >= 0)
             return null;
-        return {direction, monitor, y};
+        return {direction, index, monitor, y};
     }
 
     _moved(hold) {
         const edge = this._edge();
-        const active = global.workspace_manager.get_active_workspace();
+        const active = edge && this._shownOn(edge.index);
         const target = edge && active.get_neighbor(Meta.MotionDirection[edge.direction]);
         if (!target || target === active) {
             this._cancel();
@@ -73,16 +75,26 @@ export class EdgeDrag {
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, hold, () => {
             this._timer = 0;
             this._cancel();
-            this._go(edge.direction);
+            this._go(edge);
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    _go(direction) {
-        const active = global.workspace_manager.get_active_workspace();
+    _shownOn(index) {
+        return this._monitors()?.shownOn(index) ?? global.workspace_manager.get_active_workspace();
+    }
+
+    _go({direction, index}) {
+        const active = this._shownOn(index);
         const target = active.get_neighbor(Meta.MotionDirection[direction]);
         if (target === active)
             return;
+        const monitors = this._monitors();
+        if (monitors && !monitors.isMain(index)) {
+            monitors.switchTo(index, target, this._window);
+            this._moved(REPEAT);
+            return;
+        }
         // Mutter takes the window being dragged along to the new workspace, and the drag goes on.
         // This keeps it under the pointer in GNOME's animation instead of sliding with the old workspace.
         if (Main.wm._workspaceAnimation)

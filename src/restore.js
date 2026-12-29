@@ -3,6 +3,7 @@
 import Gio from 'gi://Gio';
 import {giveBack as giveBackBanners} from './modules/control/quiet.js';
 import {giveBack as giveBackDock} from './modules/dock/rivals.js';
+import {giveBack as giveBackMonitors} from './modules/monitors/setting.js';
 import {giveBack as giveBackTiling} from './modules/tiling/taken.js';
 import {restore} from './ownership.js';
 
@@ -16,3 +17,4 @@ if (Gio.SettingsSchemaSource.get_default().lookup('org.gnome.shell', true))
     giveBackDock(settings('.dock'));
 giveBackBanners(settings('.control'));
 giveBackTiling(settings('.tiling'));
+giveBackMonitors(settings('.monitors'));

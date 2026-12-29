@@ -21,12 +21,11 @@ export function byId(workspaces, id) {
 }
 
 export class Assign {
-    // homeOf(workspace): the lasting workspace behind a temporary one
-    constructor({workspaces, session}, settings, homeOf) {
+    constructor({workspaces, session, module}, settings) {
         this._workspaces = workspaces;
         this._session = session;
+        this._module = module;
         this._settings = settings;
-        this._homeOf = homeOf;
     }
 
     enable() {
@@ -61,18 +60,19 @@ export class Assign {
     // Returns {app, workspace} with workspace null when taken back, or null if there is no app to assign.
     toggle(window) {
         const app = appOf(window);
-        return app && this.toggleApp(app, window.is_on_all_workspaces()
-            ? global.workspace_manager.get_active_workspace() : window.get_workspace());
+        return app && (window.is_on_all_workspaces() ? this.toggleApp(app, global.workspace_manager.get_active_workspace())
+            : this.toggleApp(app, window.get_workspace(), window));
     }
 
-    has(app, workspace) {
-        return this._workspaceFor(app) === this._homeOf(workspace);
+    has(app, workspace, window) {
+        return this._workspaceFor(app) === this._session.homeOf(workspace, window);
     }
 
-    toggleApp(app, on) {
-        const workspace = this._homeOf(on);
+    // window: the one the workspace is that of, if it is about one
+    toggleApp(app, on, window) {
+        const workspace = this._session.homeOf(on, window);
         const rules = this._rules;
-        const remove = this.has(app, on);
+        const remove = this.has(app, on, window);
         if (remove)
             delete rules[app.get_id()];
         else
@@ -109,16 +109,22 @@ export class Assign {
             return;
         }
         window.disconnectObject(this); // once: from here on it is the user's to move
-        if (window.get_workspace() === target)
+        const index = window.get_monitor();
+        const place = this._session.placeFor(target, index);
+        if (window.get_workspace() === place)
             return;
-        window.change_workspace(target);
+        window.change_workspace(place);
         if (!this._settings.get_boolean('assign-follow'))
             return;
         // Only once the window has content: then it slides in with its workspace,
         // and GNOME's animation does not trip over a window that turns up half way.
         const follow = () => {
             window.disconnectObject(this);
-            target.activate_with_focus(window, global.get_current_time());
+            const monitors = this._module('monitors');
+            if (monitors && !monitors.isMain(index))
+                monitors.switchTo(index, target, window);
+            else
+                target.activate_with_focus(window, global.get_current_time());
         };
         if (window.get_frame_rect().width)
             follow();
@@ -130,7 +136,7 @@ export class Assign {
         const app = appOf(window);
         if (!app || window.is_on_all_workspaces())
             return;
-        const workspace = this._homeOf(window.get_workspace());
+        const workspace = this._session.homeOf(window.get_workspace(), window);
         const item = menu.addAction(`Always Open on “${this._workspaces.nameOf(workspace)}”`, () => this.toggle(window));
         if (this._workspaceFor(app) === workspace)
             item.setOrnament(PopupMenu.Ornament.CHECK);

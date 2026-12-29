@@ -24,6 +24,7 @@ export class Tiles {
         this._onChange = onChange;
         this._tiles = new Map(); // window -> {edges, monitor, before: {x, y, width, height} from the work area's corner}
         this._groups = new Map(); // window -> Set of windows, itself included
+        this._moved = new Set(); // windows that have just changed workspace
         this._limits = new WeakMap(); // window -> [width, height] it did not get smaller than
         this._normal = new WeakMap(); // window -> where it was before it was maximised
         this.glide = new Glide();
@@ -51,7 +52,10 @@ export class Tiles {
         this._groups.clear();
         if (this._timer)
             GLib.source_remove(this._timer);
-        this._timer = 0;
+        if (this._partingId)
+            GLib.source_remove(this._partingId);
+        this._timer = this._partingId = 0;
+        this._moved.clear();
         this.glide.disable();
     }
 
@@ -311,18 +315,32 @@ export class Tiles {
         window.connectObject(
             'raised', () => this._raised(window),
             'notify::minimized', () => this._minimised(window),
-            'workspace-changed', () => {
-                this._leave(window);
-                this._onChange();
-            },
+            'workspace-changed', () => this._parted(window),
             'size-changed', () => this._answered(window),
             'position-changed', () => this._answered(window),
             'unmanaged', () => {
                 this._tiles.delete(window);
+                this._moved.delete(window);
                 this._leave(window);
                 window.disconnectObject(this);
                 this._onChange();
             }, this);
+    }
+
+    // Out of its group, unless the whole group went. A moment later, as they go one by one: the module Monitors moves all
+    // windows of a screen whenever another one switches its workspace.
+    _parted(window) {
+        this._moved.add(window);
+        this._partingId ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._partingId = 0;
+            for (const w of this._moved) {
+                if ([...this.group(w) ?? []].some(other => other.get_workspace() !== w.get_workspace()))
+                    this._leave(w);
+            }
+            this._moved.clear();
+            this._onChange();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _answered(window) {

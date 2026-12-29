@@ -112,6 +112,8 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/tiling/rival.js` | `extensionManager.lookup()` and its state signal; writes the two extension lists when the user asks for it | never two that tile |
 | `modules/tiling/switcher.js` | `SwitcherPopup`, `SwitcherList`: `_items`, `_switcherList`, `_select`, `_showImmediately`, `_disableHover` | the grab, the modifier and scrolling are GNOME's |
 | `modules/tiling/glide.js` | reads `actor.__animationInfo` | leaves GNOME's and Motion's animations alone |
+| `modules/monitors.js` | `wm.handleWorkspaceScroll`, `wm._showWorkspaceSwitcher`, `wm.setCustomKeybindingHandler` | shortcuts and scrolling for the monitor under the pointer |
+| `modules/monitors/view.js` | `wm._workspaceAnimation`: own `_prepareWorkspaceSwitch` on the object, `_switchData`, `_swipeTracker`; `wm._switchWorkspaceDone`; `MonitorGroup`; `SecondaryMonitorDisplay` and `Workspace._isMyWindow` in the overview | GNOME slides and swipes all monitors at once. On the object, because Motion overrides the class |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
 
 Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a

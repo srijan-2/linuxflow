@@ -9,6 +9,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
   dbus-run-session -- sh -euc '
     ext=$XDG_DATA_HOME/gnome-shell/extensions/spaces@antimatter-labs
     gsettings set org.gnome.mutter dynamic-workspaces true   # as on Ubuntu; not the default in this bare session
+    gsettings set org.gnome.mutter workspaces-only-on-primary true
     gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
     "$ROOT/install.sh" >/dev/null
     for f in metadata.json extension.js ownership.js restore.js prefs.js model.js workspaces.js indicator.js shelf.js layout.js session.js report.js LICENSE stylesheet.css schemas/gschemas.compiled; do
@@ -48,6 +49,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     gjs -m "$ROOT/tests/enabled-state.js" "$ext"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
+    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = false
     # the other dock, switched off for ours
     gsettings set org.gnome.shell disabled-extensions "[\"mine@x\", \"ubuntu-dock@ubuntu.com\"]"
     gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces.dock switched-off "{\"ubuntu-dock@ubuntu.com\": false}"
@@ -70,6 +72,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     test ! -e "$lock"
     echo "ok   extension removed"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
+    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = true
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
     gsettings get org.gnome.shell disabled-extensions | grep -q mine@x
     if gsettings get org.gnome.shell disabled-extensions | grep ubuntu-dock; then echo "FAIL the other dock is still off"; exit 1; fi

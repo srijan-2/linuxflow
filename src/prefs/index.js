@@ -8,6 +8,7 @@ import {DepthPage} from './depth.js';
 import * as Dock from './dock.js';
 import {flow} from './flow.js';
 import * as Glass from './glass.js';
+import {monitors} from './monitors.js';
 import {fill as motion} from './motion.js';
 import {tiling} from './tiling.js';
 
@@ -20,4 +21,5 @@ export const PAGES = {
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
     control: {title: 'Control', subtitle: 'Focus, battery, media, on-screen displays, grouped notifications, sound devices', fill: Control.fill},
     depth: DepthPage,
+    monitors,
 };
