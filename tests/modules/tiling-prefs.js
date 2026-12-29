@@ -23,6 +23,7 @@ export async function run({windows}) {
     check('a click there turns the other off', await until(() => Main.extensionManager.lookup(other).state === 2, 2000) &&
         settings.get_boolean('replace-tiling-assistant'));
     check('and Spaces tiles', await until(() => !!tiling()?._drag, 2000));
+    await sleep(800); // the page hears of it over D-Bus
     await shot('tiling-prefs-paused');
     process.force_exit();
     await until(() => !windows().length);
