@@ -127,11 +127,11 @@ export async function run() {
     const [a, b] = [rect('clock'), rect('calendar')];
     check('dropped onto another: they do not overlap', a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${a} ${b}`);
     // the buttons on a widget
-    const tools = buttons(edit()._handles.get('calendar'));
+    const tools = buttons(edit()._handles.get('calendar')._tools);
     await pointer.click(...pointer.center(tools.find(t => t.accessible_name.startsWith('Make larger'))));
     check('the buttons on a widget work: larger', await until(() => of(w, 'calendar').size === 'medium', 2000));
     await sleep(400);
-    const rm = buttons(edit()._handles.get('calendar')).find(t => t.accessible_name.startsWith('Remove'));
+    const rm = buttons(edit()._handles.get('calendar')._tools).find(t => t.accessible_name.startsWith('Remove'));
     const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ...pointer.center(rm));
     log('remove button', rm.accessible_name, rm.visible, JSON.stringify(pointer.center(rm)), 'hit', hit?.accessible_name, hit?.constructor.name);
     await pointer.click(...pointer.center(rm));
