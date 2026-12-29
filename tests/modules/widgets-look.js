@@ -32,9 +32,10 @@ export async function run({openWindow, windows}) {
     apps.lookup_app = name => (name === 'org.gnome.Weather.desktop' ? {app_info: {has_key: () => false}} : lookup.call(apps, name));
     const {source} = await import(ext.dir.get_child('modules/widgets/weather.js').get_uri());
     const {EventEmitter} = await import('resource:///org/gnome/shell/misc/signals.js');
-    source.make = () => Object.assign(new EventEmitter(), {available: true, hasLocation: true, loading: false, update() {}, info: {
+    const fake = Object.assign(new EventEmitter(), {available: true, hasLocation: true, loading: false, update() {}, info: {
         is_valid: () => true, get_symbolic_icon_name: () => 'weather-few-clouds-symbolic', get_temp_summary: () => '18 °C',
         get_conditions: () => '-', get_sky: () => 'Partly cloudy', location: {get_name: () => 'A fairly long place name, Somewhere'}}});
+    source.client = () => fake;
     w._settings.set_boolean('weather', true);
     gnome.set_value('locations', new GLib.Variant('av', [GLib.Variant.new_string('x')]));
     const now = Math.floor(Date.now() / 1000);
@@ -94,7 +95,8 @@ export async function run({openWindow, windows}) {
         await sleep(1500);
         await shot(`${prefix}-look-${name}-${size}`);
         const bad = fits();
-        check(`${name}: nothing sticks out of its widget`, name === 'text-1.5' || !bad.length, bad.join('; '));
+        if (name !== 'text-1.5')
+            check(`${name}: nothing sticks out of its widget`, !bad.length, bad.join('; '));
         if (name === 'text-1.5')
             log('text 1.5 overflow (known: long text is cut or wraps)', bad.join('; '));
         check(`${name}: every widget is inside the screen and apart`, (() => {

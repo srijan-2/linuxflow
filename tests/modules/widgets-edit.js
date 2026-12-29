@@ -178,6 +178,29 @@ export async function run() {
     for (const key of ['units', 'ports'])
         mod(ext)._settings.reset(key);
 
+    // ended or removed in the middle of a drag
+    mod(ext)._settings.reset('layout');
+    await sleep(300);
+    const m = mod(ext);
+    for (const [key, name] of [[Clutter.KEY_Escape, 'Esc'], [Clutter.KEY_Delete, 'Delete']]) {
+        m.edit();
+        await sleep(400);
+        const {x, y} = m.cards.get('clock').target;
+        await pointer.move(x + 30, y + 30);
+        await pointer.button(true);
+        await pointer.move(x + 330, y + 200, 8);
+        await press(key);
+        await pointer.move(x + 360, y + 230, 4);
+        await pointer.button(false);
+        await sleep(400);
+        const clock = m.cards.get('clock');
+        if (name === 'Esc')
+            check('Esc in the middle of a drag: back where it was', !m._edit.active && clock.actor.x === x && clock.actor.y === y, `${clock.actor.x} ${clock.actor.y}`);
+        else
+            check('Delete in the middle of a drag: gone, and nothing is held', m._edit.active && !clock && !m._edit._drag);
+        m._edit.stop();
+    }
+
     // 20 x on/off leaves nothing
     mod(ext)._settings.reset('layout');
     const tally = (a = Main.uiGroup, out = new Map()) => {

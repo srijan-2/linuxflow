@@ -134,29 +134,35 @@ export async function run() {
     const weather = card('weather');
     const {source} = await import(ext.dir.get_child('modules/widgets/weather.js').get_uri());
     const said = () => texts(weather.actor).join(' ');
-    check('weather: GNOME Weather is not installed: one line, nothing made', said().includes('GNOME Weather is not installed') && !source.client, said());
+    check('weather: GNOME Weather is not installed: one line, nothing asked', said().includes('GNOME Weather is not installed') && !weather._client, said());
     const apps = Shell.AppSystem.get_default();
     const lookup = apps.lookup_app;
     apps.lookup_app = name => (name === 'org.gnome.Weather.desktop' ? {app_info: {has_key: () => false}} : lookup.call(apps, name));
     const gnome = new Gio.Settings({schema_id: 'org.gnome.shell.weather'});
     weather._setup();
-    check('weather: installed, no place: says so, nothing made', said().includes('No place is set') && !source.client, said());
+    check('weather: installed, no place: says so, nothing asked', said().includes('No place is set') && !weather._client, said());
     gnome.set_boolean('automatic-location', true);
     await sleep(200);
-    check('weather: automatic location is never used by us', said().includes('automatic location') && !source.client, said());
+    check('weather: automatic location is never used by us', said().includes('automatic location') && !weather._client, said());
     gnome.set_boolean('automatic-location', false);
     let updates = 0;
     const {EventEmitter} = await import('resource:///org/gnome/shell/misc/signals.js');
     const fake = Object.assign(new EventEmitter(), {available: true, hasLocation: true, loading: false, update: () => updates++, info: {
         is_valid: () => true, get_symbolic_icon_name: () => 'weather-clear-symbolic', get_temp_summary: () => '21 °C',
         get_conditions: () => '-', get_sky: () => 'Clear <b>sky</b>', location: {get_name: () => 'Testville'}}});
-    source.make = () => fake;
+    check('weather: the client is the one of GNOME\'s date menu', source.client()?.constructor.name === 'WeatherClient');
+    source.client = () => fake;
     gnome.set_value('locations', new GLib.Variant('av', [GLib.Variant.new_string('a place')]));
     await sleep(300);
     weather.setSeen(false);
     weather.setSeen(true);
     check('weather: with a place, through the client: temperature, sky, place, as plain text',
         said().includes('21 °C') && said().includes('Clear <b>sky</b>') && said().includes('Testville') && updates >= 1, said());
+    check('weather: asked once, not at every uncovering', updates === 1, updates);
+    check('weather: and again later, while it is seen', timers.has(weather._timer));
+    weather.setSeen(false);
+    check('weather: not seen: no timer', !weather._timer);
+    weather.setSeen(true);
     fake.loading = true;
     fake.emit('changed');
     check('weather: loading', said().includes('Loading'), said());
@@ -206,6 +212,12 @@ export async function run() {
     check('services: a state change arrives by signal', await until(() => texts(services.actor).includes('inactive'), 5000), line());
     call('Unit', '(sss)', ['late.service', '', '']);
     check('services: a removed unit is "not loaded"', await until(() => texts(services.actor).filter(t => t === 'not loaded').length === 1, 5000), line());
+    const asked = () => mockCalls().filter(c => c === 'systemd ListUnitsByPatterns').length;
+    const before = asked();
+    call('Unit', '(sss)', ['late.service', 'touched', '']); // `systemctl --user status`, for example
+    await sleep(1500);
+    check('services: a unit loaded for a moment is asked about once, and never read', asked() - before === 1 && !mockCalls().includes('systemd unit read'),
+        `${asked() - before} ${mockCalls().filter(c => c === 'systemd unit read').length}`);
     check('services: a listening port is open, tried on 127.0.0.1 only', await until(() => texts(services.actor).includes('open'), 5000) && connections >= 1, `${line()} ${connections}`);
     const tried = connections;
     await sleep(3000);

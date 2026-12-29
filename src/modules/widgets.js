@@ -2,15 +2,17 @@
 // Widgets: a few calm cards on the desktop of the primary screen, below every window and above the wallpaper.
 //
 // Where they sit: in the Shell's own background group (the wallpaper's), as the last child, so they are above the wallpaper
-// and below the windows without any stacking of our own. Overview, workspace switches and the backdrop clones of
-// Glass see them like any other part of the desktop. GNOME puts new wallpapers in that group when screens change, so
+// and below the windows without any stacking of our own. While workspaces slide, GNOME shows pictures of its own instead,
+// which get a clone of the widgets; the overview shows none. GNOME puts new wallpapers in that group when screens change, so
 // the group is checked to still have us on top.
 //
 // Quiet (J6): nothing runs for a widget that nobody can see. The module works out, from the windows' frames, which widgets
 // are visible; those that are not are hidden and their timers stopped. In the overview, with a fullscreen window, and
-// when windows cover everything, no timer runs and nothing is drawn. disable() runs when the screen locks.
+// when windows cover everything, no timer runs and nothing is drawn; news from the battery, players, calendar and units
+// is still taken in. disable() runs when the screen locks.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -18,6 +20,7 @@ import St from 'gi://St';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {BackgroundMenu} from 'resource:///org/gnome/shell/ui/backgroundMenu.js';
+import {MonitorGroup} from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 
 import {CELL, GAP, grid, KINDS, PAD, parseLayout, ports, resolve, serialize, sizeOf, units} from './widgets/logic.js';
 import {Battery} from './widgets/battery.js';
@@ -72,9 +75,14 @@ export class Widgets {
             'changed::ports', () => this._reload(),
             'changed::fade', () => this._queue(),
             'changed::edit-request', () => this._request(), this);
-        Main.layoutManager.connectObject('monitors-changed', () => this.layout(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => {
+            this._endEdit(); // its grid and bar are made for one screen
+            this.layout();
+        }, this);
+        Main.uiGroup.connectObject('child-added', (_, actor) => this._onSliding(actor), this);
         // cards are sized in pixels: another scale means new cards
         St.ThemeContext.get_for_stage(global.stage).connectObject('notify::scale-factor', () => {
+            this._endEdit();
             this.cards.forEach(card => card.destroy());
             this.cards.clear();
             this._reload();
@@ -107,6 +115,7 @@ export class Widgets {
         this._idle = 0;
         Main.layoutManager._backgroundGroup?.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        Main.uiGroup.disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         global.display.disconnectObject(this);
         global.workspace_manager.disconnectObject(this);
@@ -215,6 +224,20 @@ export class Widgets {
             group.set_child_above_sibling(this.root, null);
     }
 
+    // GNOME slides pictures of the workspaces, each with a wallpaper of its own
+    _onSliding(group) {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!(group instanceof MonitorGroup) || !monitor || group.index !== Main.layoutManager.primaryIndex)
+            return;
+        for (const {_background: background} of group._workspaceGroups ?? []) {
+            if (!background)
+                continue;
+            const clone = new Clutter.Clone({source: this.root, x: -monitor.x, y: -monitor.y});
+            this.root.bind_property('opacity', clone, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+            background.add_child(clone);
+        }
+    }
+
     // ---- quiet: only what can be seen runs ----
 
     _follow(window) {
@@ -274,6 +297,11 @@ export class Widgets {
         Main.overview.hide();
         this._edit.start(() => this._check());
         this._check();
+    }
+
+    _endEdit() {
+        if (this._edit.active)
+            this._edit.stop();
     }
 
     _request() {

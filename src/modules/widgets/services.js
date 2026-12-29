@@ -98,7 +98,10 @@ export class Services extends Card {
             if (this._cancel.is_cancelled())
                 return;
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitNew', '/org/freedesktop/systemd1', null,
-                Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, args) => this._attach(...args.deepUnpack())));
+                Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, args) => {
+                    if (this._units.includes(args.deepUnpack()[0]))
+                        this._ask();
+                }));
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitRemoved', '/org/freedesktop/systemd1', null,
                 Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, args) => {
                     const [name] = args.deepUnpack();
@@ -118,30 +121,36 @@ export class Services extends Card {
             }
             return;
         }
-        for (const name of this._units) {
-            try {
-                const [path] = (await call('/org/freedesktop/systemd1', `${SD}.Manager`, 'GetUnit',
-                    new GLib.Variant('(s)', [name]), this._cancel)).deepUnpack();
-                this._attach(name, path);
-            } catch (e) {
-                if (!this._cancel.is_cancelled())
-                    this._show(name, 'not loaded'); // UnitNew tells us when it is
-            }
-        }
+        this._ask();
     }
 
-    async _attach(name, path) {
-        if (!this._rows.has(name) || !this._units.includes(name))
+    // One question about all units at a time; if something came up meanwhile, once more. Never read a unit by its path:
+    // that makes systemd load it, and drop it again, and say so, which would be the next reason to read it, for ever.
+    async _ask() {
+        this._again = this._asking;
+        if (this._asking)
             return;
-        this._paths.set(path, name);
+        this._asking = true;
         try {
-            const [all] = (await call(path, 'org.freedesktop.DBus.Properties', 'GetAll',
-                new GLib.Variant('(s)', [`${SD}.Unit`]), this._cancel)).recursiveUnpack();
-            this._read(name, all);
+            const [found] = (await call('/org/freedesktop/systemd1', `${SD}.Manager`, 'ListUnitsByPatterns',
+                new GLib.Variant('(asas)', [[], this._units.map(name => name.replaceAll('\\', '\\\\'))]), this._cancel)).deepUnpack();
+            const loaded = new Map(found.map(([name, , , ActiveState, SubState, , path]) => [name, {ActiveState, SubState, path}]));
+            for (const name of this._units) {
+                const unit = loaded.get(name);
+                if (unit) {
+                    this._paths.set(unit.path, name);
+                    this._read(name, unit);
+                } else {
+                    this._show(name, 'not loaded'); // UnitNew tells us when it is
+                }
+            }
         } catch (e) {
             if (!this._cancel.is_cancelled())
-                this._show(name, 'unavailable');
+                this._units.forEach(name => this._show(name, 'unavailable'));
         }
+        this._asking = false;
+        if (this._again && !this._cancel.is_cancelled())
+            this._ask();
     }
 
     _read(name, props) {
@@ -171,7 +180,7 @@ export class Services extends Card {
 
     async _check(cancellable) {
         await Promise.all(this._ports.map(async port => {
-            const client = new Gio.SocketClient({timeout: 2});
+            const client = new Gio.SocketClient({timeout: 2, enable_proxy: false});
             let open = false;
             try {
                 const connection = await client.connect_async(Gio.InetSocketAddress.new_from_string('127.0.0.1', port), cancellable);

@@ -14,6 +14,8 @@ import {plain, upcoming} from './logic.js';
 // Tests put a source of their own here
 export const source = {make: () => new DBusEventSource()};
 
+const PAUSE = 500; // ms between a change and the new list
+
 export class Reminders extends Card {
     constructor(size) {
         super('reminders', size);
@@ -22,8 +24,8 @@ export class Reminders extends Card {
         this.actor.add_child(this._title);
         this.actor.add_child(this._list);
         this._source = source.make();
-        this._source.connectObject('changed', () => this._render(), this);
-        this._source.connectObject('notify::has-calendars', () => this._render(), this);
+        this._source.connectObject('changed', () => this._later(), this);
+        this._source.connectObject('notify::has-calendars', () => this._later(), this);
         this._render();
     }
 
@@ -33,7 +35,17 @@ export class Reminders extends Card {
 
     stop() {
         cancel(this._timer);
-        this._timer = null;
+        cancel(this._soon);
+        this._timer = this._soon = null;
+    }
+
+    // A calendar can change many times a second, while it is filled for example; start() catches up with the rest.
+    _later() {
+        if (this.seen)
+            this._soon ||= after(PAUSE, () => {
+                this._soon = null;
+                this._render();
+            });
     }
 
     _render() {
@@ -57,7 +69,6 @@ export class Reminders extends Card {
             this._list.add_child(row);
         }
         this.actor.accessible_name = `Reminders, ${events.length} to come today`;
-        cancel(this._timer); // requestRange() can say 'changed' at once, so this ran once more inside itself
         if (this.seen)
             this._timer = after(60000 - (Date.now() % 60000) + 20, () => this._render());
     }

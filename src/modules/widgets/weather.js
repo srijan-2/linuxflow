@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Weather (J2): only through GNOME's own client (misc/weather.js, GWeather) and the place chosen in GNOME Weather. It
-// uses the network, so it is off until the user turns it on. Spaces never works out where the user is: with GNOME Weather's
-// "automatic location" no client is made at all, and the card says so.
+// uses the network, so it is off until the user turns it on. The client is the one of GNOME's date menu: it is there anyway,
+// and one of our own could not be closed again. Spaces never works out where the user is: with GNOME Weather's
+// "automatic location" nothing is asked, and the card says so.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
-import {WeatherClient} from 'resource:///org/gnome/shell/misc/weather.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {Card} from './card.js';
+import {after, Card, cancel} from './card.js';
 import {plain} from './logic.js';
 
 // Tests put a stand-in here, so no test ever reaches the network
-export const source = {client: null, make: () => new WeatherClient()};
+export const source = {client: () => Main.panel.statusArea.dateMenu?._weatherItem?._weatherClient};
+
+const OLD = 30 * 60000, BROKEN = 60000; // ms after which a forecast, or none, is asked for again
+let asked = 0; // when that was
 
 export class Weather extends Card {
     constructor(size) {
@@ -34,8 +38,7 @@ export class Weather extends Card {
         this._setup();
     }
 
-    // Whether there is anything to ask GNOME's client at all. Without a place or the app, it is never made, so nothing
-    // can be fetched.
+    // Whether there is anything to ask GNOME's client at all
     _setup() {
         this._client?.disconnectObject(this);
         this._client = null;
@@ -46,9 +49,15 @@ export class Weather extends Card {
         } else if (!this._gnome.get_value('locations').deepUnpack().length) {
             this._say('No place is set. Choose one in GNOME Weather.');
         } else {
-            this._client = source.client ??= source.make();
+            this._client = source.client();
+            if (!this._client) {
+                this._say('Weather information is unavailable');
+                return;
+            }
             this._client.connectObject('changed', () => this._sync(), this);
             this._sync();
+            if (this.seen)
+                this._refresh();
         }
     }
 
@@ -60,8 +69,25 @@ export class Weather extends Card {
     }
 
     start() {
-        this._client?.update(); // GNOME's own client decides whether anything is fetched: at most every 10 minutes
+        this._refresh();
         this._sync();
+    }
+
+    stop() {
+        cancel(this._timer);
+        this._timer = null;
+    }
+
+    _refresh() {
+        this.stop();
+        if (!this._client)
+            return;
+        const wait = () => asked + (this._client.info.is_valid() ? OLD : BROKEN) - Date.now();
+        if (wait() <= 0) {
+            asked = Date.now();
+            this._client.update();
+        }
+        this._timer = after(Math.min(Math.max(wait(), BROKEN), OLD), () => this._refresh());
     }
 
     _sync() {
@@ -89,7 +115,7 @@ export class Weather extends Card {
         this._client?.disconnectObject(this);
         this._gnome.disconnectObject(this);
         Shell.AppSystem.get_default().disconnectObject(this);
-        this._client = null; // GNOME's client has no way to be closed; it is kept for the next start
+        this._client = null;
         super.destroy();
     }
 }

@@ -177,11 +177,12 @@ def unit_path(name):
 
 
 class Systemd(Object):
-    @dbus.service.method(f'{SD}.Manager', in_signature='s', out_signature='o')
-    def GetUnit(self, name):
-        if name not in unit_paths:
-            raise dbus.DBusException(f'unit {name} not loaded', name=f'{SD}.NoSuchUnit')
-        return dbus.ObjectPath(unit_paths[name])
+    @dbus.service.method(f'{SD}.Manager', in_signature='asas', out_signature='a(ssssssouso)')
+    def ListUnitsByPatterns(self, states, names):
+        calls.append('systemd ListUnitsByPatterns')
+        found = [(n, objects[p].interfaces[f'{SD}.Unit'], p) for n, p in unit_paths.items() if n in names]
+        return dbus.Array([(n, '', 'loaded', u['ActiveState'], u['SubState'], '', dbus.ObjectPath(p), dbus.UInt32(0), '', dbus.ObjectPath('/'))
+                           for n, u, p in found], signature='(ssssssouso)')
 
     subscribers = set()  # like systemd: once per connection
 
@@ -204,6 +205,19 @@ class Systemd(Object):
     @dbus.service.signal(f'{SD}.Manager', signature='so')
     def UnitRemoved(self, name, path):
         pass
+
+
+class Unit(Object):
+    """Reading it makes systemd load it, and if nothing else needs it, drop it again. Whoever reads it because of that
+    news is in an endless loop."""
+
+    @dbus.service.method(PROPS, in_signature='s', out_signature='a{sv}')
+    def GetAll(self, interface):
+        calls.append('systemd unit read')
+        name = self.interfaces[f'{SD}.Unit']['Id']
+        systemd.UnitNew(name, self.path)
+        systemd.UnitRemoved(name, self.path)
+        return dbus.Dictionary(self.interfaces[interface], signature='sv')
 
 
 class CalendarServer(Object):
@@ -242,7 +256,10 @@ class Control(dbus.service.Object):
     def Unit(self, name, state, sub):
         """A user unit: a new one appears, a known one changes, an empty state removes it."""
         path = unit_path(name)
-        if not state:
+        if state == 'touched':  # loaded for a moment only
+            systemd.UnitNew(name, path)
+            systemd.UnitRemoved(name, path)
+        elif not state:
             unit_paths.pop(name, None)
             systemd.UnitRemoved(name, path)
         elif name in unit_paths:
@@ -250,7 +267,7 @@ class Control(dbus.service.Object):
             objects[path].change(f'{SD}.Unit', 'ActiveState', state)
         else:
             unit_paths[name] = path
-            Object(path, {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
+            Unit(path, {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
             systemd.UnitNew(name, path)
 
     @dbus.service.method('org.spaces.Mock', in_signature='ssxx')
@@ -282,7 +299,7 @@ names = [
 names += [dbus.service.BusName(n, session) for n in (SD, CAL)]
 for name, state, sub in (('mock.service', 'active', 'running'), ('broken.service', 'failed', 'failed')):
     unit_paths[name] = unit_path(name)
-    Object(unit_paths[name], {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
+    Unit(unit_paths[name], {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
 DisplayManager('/org/gnome/DisplayManager/Manager', {'org.gnome.DisplayManager.Manager': {'Version': '46.0'}})
 login_session = dbus.ObjectPath('/org/freedesktop/login1/session/mock')
 LoginManager('/org/freedesktop/login1', {f'{LOGIN}.Manager': {'PreparingForSleep': False}})

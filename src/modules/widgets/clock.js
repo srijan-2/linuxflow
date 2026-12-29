@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Clock and Calendar (J1). The time follows GNOME's 12/24 h setting and time zone; seconds are never shown, so the one
 // timer wakes once a minute, on the minute, and only while the widget can be seen.
+// shortcut: after a suspend without a lock the time is up to a minute old, use GnomeDesktop.WallClock if that is noticed.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -16,6 +17,7 @@ const gnome = () => (interface_ ??= new Gio.Settings({schema_id: 'org.gnome.desk
 // A time of day the way GNOME is set to show it, never with seconds
 export const formatTime = dt => dt.format(gnome().get_string('clock-format') === '12h' ? '%-I:%M %p' : '%H:%M').trim();
 
+const toMinute = at => 60000 - (at.get_second() * 1000 + at.get_microsecond() / 1000) + 20; // ms
 const now = () => GLib.DateTime.new_now(GLib.TimeZone.new_local());
 const label = (text, style) => new St.Label({text, style_class: style, x_align: Clutter.ActorAlign.START});
 
@@ -40,7 +42,7 @@ export class Clock extends Card {
         this._time.text = formatTime(at);
         this._date.text = at.format('%A %-d %B');
         this.actor.accessible_name = `Clock, ${this._time.text}, ${this._date.text}`;
-        this._timer = after(60000 - (at.get_second() * 1000 + at.get_microsecond() / 1000) + 20, () => this.start());
+        this._timer = after(toMinute(at), () => this.start());
     }
 
     stop() {
@@ -68,6 +70,12 @@ export class Calendar extends Card {
     start() {
         cancel(this._timer);
         const at = now();
+        // every minute, not once at midnight: timers stand still in suspend, and the time zone can change
+        this._timer = after(toMinute(at), () => this.start());
+        const shown = at.format('%F');
+        if (shown === this._shown)
+            return;
+        this._shown = shown;
         const [year, month, day] = [at.get_year(), at.get_month() - 1, at.get_day_of_month()];
         const start = Shell.util_get_week_start();
         this._head.text = at.format('%B %Y');
@@ -82,8 +90,6 @@ export class Calendar extends Card {
                 cell(`${n}`, i, row + 1, n === day ? 'sp-badge sp-widget-today' : 'sp-text');
         }));
         this.actor.accessible_name = `Calendar, ${at.format('%A %-d %B %Y')}`;
-        const next = GLib.DateTime.new_local(year, month + 1, day, 0, 0, 0).add_days(1);
-        this._timer = after(Math.max(1000, (next.to_unix() - at.to_unix()) * 1000), () => this.start());
     }
 
     stop() {

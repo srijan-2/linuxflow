@@ -75,6 +75,7 @@ export class Edit {
     // Puts everything back; safe to call at any point of start()
     stop() {
         const w = this._w;
+        const dragged = this._drag?.moved;
         Main.overview.disconnectObject(this);
         w.theme.disconnectObject(this);
         if (this._shield && w.root.get_parent() === this._shield) {
@@ -88,6 +89,8 @@ export class Edit {
         this._handles.clear();
         this._done?.();
         this._done = null;
+        if (dragged)
+            w.layout(); // it was not dropped anywhere
     }
 
     _lines(area, cols, rows, cell) {
@@ -137,6 +140,8 @@ export class Edit {
         for (const [kind, handle] of this._handles) {
             if (!w.cards.get(kind)?.placed) {
                 this._handles.delete(kind);
+                if (this._drag?.handle === handle)
+                    this._drag = null;
                 handle._tools.destroy();
                 handle.destroy();
             }
