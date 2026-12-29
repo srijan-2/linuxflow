@@ -2,6 +2,7 @@
 // Every optional module, in start order. Each has a "module-<name>" switch in the settings.
 
 import {Command} from './command.js';
+import {Control} from './control.js';
 import {Depth} from './depth.js';
 import {Dock} from './dock.js';
 import {Flow} from './flow.js';
@@ -14,5 +15,6 @@ export const MODULES = {
     flow: Flow,
     dock: Dock,
     command: Command,
+    control: Control,
     depth: Depth,
 };

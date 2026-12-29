@@ -19,6 +19,22 @@
 .sp-command-footer { padding: 4px 12px 0 12px; }
 .sp-command-confirm { padding: 16px; spacing: 12px; }
 .sp-command-buttons { spacing: 8px; }
+/* Control (layout only; colours come from the sp-* classes) */
+.sp-control-osd { padding: 12px 24px 12px 16px; spacing: 12px; margin-bottom: 4em; }
+.sp-control-osd-icon { icon-size: 1.7em; }
+.sp-control-osd-text { spacing: 6px; }
+.sp-control-osd-label { max-width: 24em; }
+.sp-chip.sp-control-track { height: 0.5em; min-width: 12em; padding: 0; border-radius: 0.25em; }
+.sp-control-fill { border-radius: 0.25em; }
+.sp-separator.sp-control-mark { width: 2px; height: 0.5em; }
+.sp-control-lume { width: 12px; height: 3px; margin-top: 1px; }
+.sp-control-media { spacing: 8px; padding: 8px; }
+.sp-control-media-row { spacing: 8px; }
+.sp-row.sp-control-open { padding: 4px; min-width: 0; }
+.sp-control-art { icon-size: 3em; border-radius: 8px; margin-right: 8px; }
+.sp-control-title { max-width: 14em; }
+.sp-button.sp-control-button { padding: 8px; border-radius: 99px; }
+.sp-control-button-icon { icon-size: 16px; }
 .sp-flow-toast { padding: 12px 16px; spacing: 12px; }
 .sp-flow-edge-name { padding: 8px 12px; }
 .sp-flow-header { padding: 12px 24px; spacing: 12px; }
