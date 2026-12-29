@@ -110,8 +110,8 @@ export async function checkPrompt(name, text = 'x') {
     const entry = () => dialog()?._authPrompt?._entry;
     const ok = await until(() => entry()?.contains(global.stage.get_key_focus()) && entry().get_text() === text, 4000);
     check(`${name}: the prompt comes, has the focus and every letter`, ok, `${entry()?.get_text().length} letters`);
-    // GNOME's own transition complains when the lock screen goes in the middle of it
-    await until(() => dialog()._adjustment.value === 1);
+    // GNOME itself complains when the lock screen goes in the middle of its transition or before GDM has asked
+    await until(() => dialog()._adjustment.value === 1 && dialog()._authPrompt._queryingService);
 }
 
 export async function pixels(name) {
