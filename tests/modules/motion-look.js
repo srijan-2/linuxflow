@@ -40,6 +40,7 @@ export async function run({openWindow, windows}) {
         await sleep(600);
         const actor = a.get_compositor_private();
 
+        await until(() => global.display.focus_window === a); // takes up to 700 ms, also without Spaces
         st.slow_down_factor = 60;
         await press(Clutter.KEY_Super_L, Clutter.KEY_h);
         check(`${look}: Super+H minimises with the ribbon`, await until(() => Main.wm._minimizing.has(actor), 3000),
