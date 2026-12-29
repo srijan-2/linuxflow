@@ -108,6 +108,10 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/control/notifications.js` | `dateMenu._messageList`, `_notificationSection._list`, `_addSection`, `_clearButton`; `Message._header`, `_updateExpandButton`; `moveMessage` override | grouping in GNOME's own list |
 | `modules/control/media.js` | `MprisPlayer._close()` | nothing else lets go of its proxies |
 | `modules/control/osd.js` | own `show` and `hideAll` on `Main.osdWindowManager`, removed with `delete` | Glass overrides the prototype's; both must come and go in any order |
+| `modules/tiling.js` | `Main.wm.setCustomKeybindingHandler`, `Meta.keybindings_set_custom_handler` | GNOME's own keys for left, right and restore, with our tiles |
+| `modules/tiling/rival.js` | `extensionManager.lookup()` and its state signal; writes the two extension lists when the user asks for it | never two that tile |
+| `modules/tiling/switcher.js` | `SwitcherPopup`, `SwitcherList`: `_items`, `_switcherList`, `_select`, `_showImmediately`, `_disableHover` | the grab, the modifier and scrolling are GNOME's |
+| `modules/tiling/glide.js` | reads `actor.__animationInfo` | leaves GNOME's and Motion's animations alone |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
 
 Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a

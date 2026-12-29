@@ -49,3 +49,8 @@
 .sp-dock-column { spacing: 8px; }
 .sp-dock-caption { spacing: 8px; }
 .sp-dock-close { padding: 5px; border-radius: 12px; }
+.sp-tiling-mark { width: 40px; height: 3px; margin-bottom: 8px; }
+.sp-tiling-card { padding: 8px; }
+.sp-tiling-caption { spacing: 8px; padding-top: 8px; }
+.sp-tiling-switcher { padding: 12px; }
+.sp-tiling-item { padding: 8px 8px 5px; }

@@ -49,8 +49,8 @@ export class Dock {
             return;
         this._settings.reset('waiting-for');
         // the user turned this dock, or Spaces, off; the screen lock is neither
-        const {extension} = this._context, settings = this._settings;
-        if (!extension.getSettings().get_boolean('module-dock') || extension.leaving) {
+        const settings = this._settings;
+        if (this._context.extension.switchedOff('dock')) {
             settings.reset('told');
             // A moment later: GNOME is in the middle of writing the same two lists and would write its older copy over ours.
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {

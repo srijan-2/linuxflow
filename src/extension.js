@@ -97,15 +97,20 @@ export default class SpacesExtension extends Extension {
 
     // In disable(): the user turned Spaces off or removed it. It is neither the screen lock, nor GNOME restarting it
     // because an extension that was enabled earlier went off.
-    get leaving() {
+    get _leaving() {
         return !Main.sessionMode.isLocked && Main.extensionManager.lookup(this.uuid)?.state === ExtensionState.DEACTIVATING;
+    }
+
+    // For the disable() of a module that takes something from GNOME: whether to give it back now.
+    switchedOff(module) {
+        return !this._settings.get_boolean(`module-${module}`) || this._leaving;
     }
 
     // Runs on every screen lock too, so it must not revert GNOME settings:
     // going back to dynamic workspaces would delete the empty ones.
     disable() {
         // removed through GNOME, which leaves it in the list of enabled ones: the last chance to put the settings back
-        const removed = this.leaving && Main.extensionManager.lookup(this.uuid).enabled;
+        const removed = this._leaving && Main.extensionManager.lookup(this.uuid).enabled;
         this._settings.disconnectObject(this);
         this._modules.destroy();
         this._theme.destroy();
