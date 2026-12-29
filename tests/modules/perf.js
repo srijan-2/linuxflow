@@ -1,4 +1,5 @@
 // What each module costs: idle CPU and repaints, frame cost, memory over many on/off cycles.
+// run: KILL=500
 // Numbers depend on the machine; run this alone. Budgets are for the i7-1065G7 at 1080p.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
