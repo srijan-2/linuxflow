@@ -85,6 +85,8 @@ const refused = text => fails(() => parseImport(text));
 check('import: normal file', parseImport(json()).windows[0].appId, 'x.desktop');
 check('import: 1000 windows', parseImport(json({windows: Array(1000).fill(window)})).windows.length, 1000);
 check('import: 10,000 windows', refused(json({windows: Array(10000).fill(window)})));
+const apps = n => json({windows: Array.from({length: n}, (_, i) => ({...window, appId: `a${i}.desktop`}))});
+check('import: 50 apps, not 51', [parseImport(apps(50)).windows.length, refused(apps(51))], [50, true]);
 check('import: 37 workspaces', refused(json({workspaces: Array(37).fill(ws('a'))})));
 check('import: deep nesting', refused('['.repeat(200000) + ']'.repeat(200000)));
 check('import: deep nesting where it is ignored',

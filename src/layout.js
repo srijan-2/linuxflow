@@ -3,6 +3,7 @@
 
 export const MAX_WORKSPACES = 36; // Mutter's limit
 export const MAX_WINDOWS = 1000;
+const MAX_APPS = 50; // a stranger's profile may start
 export const MAX_FILE = 1024 * 1024; // bytes an imported file may have
 const MAX_NAME = 60;
 
@@ -102,7 +103,12 @@ function normalise(raw, imported) {
 export const parse = text => normalise(JSON.parse(text), false);
 
 // A file from anywhere.
-export const parseImport = text => normalise(JSON.parse(text), true);
+export function parseImport(text) {
+    const profile = normalise(JSON.parse(text), true);
+    if (new Set(profile.windows.map(w => w.appId)).size > MAX_APPS)
+        throw new Error('too many apps');
+    return profile;
+}
 
 // What leaves the machine: no titles, ids, serial numbers, or data of other parts.
 export const forExport = profile => normalise({
