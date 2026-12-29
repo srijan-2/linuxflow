@@ -49,7 +49,7 @@ export async function run() {
     const watch = Main.uiGroup.connect('child-added', (_, actor) => actor._workspaceGroups && slides.push([
         actor.index === Main.layoutManager.primaryIndex,
         ...actor._workspaceGroups.map(g => g._background.get_children().filter(c => c.source === w.root).length)]));
-    await film(`${prefix}-sliding`, async () => Main.wm.actionMoveWorkspace(manager.get_workspace_by_index(1)), {slow: 12, ms: 400});
+    await film(`${prefix}-sliding`, async () => Main.wm.actionMoveWorkspace(manager.get_workspace_by_index(1)), {slow: 60, ms: 100});
     Main.uiGroup.disconnect(watch);
     check('while workspaces slide, each picture on the main screen has the widgets, no other has',
         slides.some(([main]) => main) && slides.every(([main, ...list]) => list.length > 1 && list.every(n => n === (main ? 1 : 0))), JSON.stringify(slides));
