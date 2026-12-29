@@ -33,6 +33,10 @@ const rootOf = window => window?.get_transient_for() ? rootOf(window.get_transie
 const recent = (a, b) => a.get_user_time() - b.get_user_time();
 
 export class Monitors {
+    static giveBack(context) {
+        giveBack(context.settings('monitors'));
+    }
+
     constructor(context) {
         this._context = context;
         this._state = null; // see plan.js; the entries of windows also have .place, a fraction of the work area

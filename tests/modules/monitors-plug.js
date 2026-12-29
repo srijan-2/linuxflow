@@ -197,6 +197,12 @@ export async function run() {
     check('a choice made meanwhile is respected', mutter.get_boolean(ONLY) && settings.get_string('snapshot') === '');
     mutter.reset(ONLY);
 
+    // what the module manager does after a crash or a failed start
+    await on();
+    module().constructor.giveBack(module()._context);
+    check('given back after a crash', await until(untouched, 3000));
+    await off();
+
     // what uninstall.sh would do, in a process of its own, after a crash
     await on();
     const script = `${GLib.get_user_data_dir()}/undo.js`;
