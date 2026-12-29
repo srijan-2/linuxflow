@@ -37,6 +37,9 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     # the other dock, switched off for ours
     gsettings set org.gnome.shell disabled-extensions "[\"mine@x\", \"ubuntu-dock@ubuntu.com\"]"
     gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces.dock switched-off "{\"ubuntu-dock@ubuntu.com\": false}"
+    # Do Not Disturb, taken by Focus
+    gsettings set org.gnome.desktop.notifications show-banners false
+    gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces.control focus-saved banners-on
 
     mkdir -p "$XDG_CACHE_HOME/spaces/depth" "$XDG_DATA_HOME/spaces/profiles"
     "$ROOT/uninstall.sh" >/dev/null
@@ -51,6 +54,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
     gsettings get org.gnome.shell disabled-extensions | grep -q mine@x
     if gsettings get org.gnome.shell disabled-extensions | grep ubuntu-dock; then echo "FAIL the other dock is still off"; exit 1; fi
+    test "$(gsettings get org.gnome.desktop.notifications show-banners)" = true
     echo "ok   settings restored without a running Shell"
     "$ROOT/uninstall.sh" >/dev/null && echo "ok   uninstall twice"
   '
