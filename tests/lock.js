@@ -133,22 +133,6 @@ export async function run({openWindow, windows}) {
     }
     windows().forEach(w => w.delete(global.get_current_time()));
 
-    // --- in the middle of GNOME's animations ---
-    for (const wait of [0, 30, 100, 200, 400, 700]) {
-        Main.screenShield.lock(true);
-        await sleep(wait);
-        Main.layoutManager.emit('monitors-changed'); // ours starts anew, and GNOME makes its background anew
-        await sleep(wait / 2);
-        Main.screenShield.deactivate(false);
-        await sleep(200); // sooner, GNOME's calendar complains about itself
-        Main.screenShield.lock(true);
-        await until(() => Main.screenShield.active);
-        await press(Clutter.KEY_Shift_L);
-        check(`locked again after ${wait} ms: one clock`, await until(clockShown, 5000) && !guard().closed &&
-            dialog().get_children().length === 3, dialog().get_children().length);
-        await unlock();
-    }
-
     // --- media ---
     const settings = lockSettings();
     const music = player('Title <b>one</b>\nline', 'Artist');

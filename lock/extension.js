@@ -18,6 +18,8 @@ export default class SpacesLock extends Extension {
             // other screens, or another extension that puts its own clock here: from the start
             guard.connect(Main.layoutManager, 'monitors-changed', again);
             const dialog = Main.screenShield._dialog;
+            // unlocked in the middle of locking it can go before GNOME turns us off, and takes the clock out of its stack
+            guard.connect(dialog, 'destroy', () => guard.close());
             guard.connect(dialog._stack, 'child-added', again);
             guard.connect(dialog._stack, 'child-removed', again);
             this._face = new Face(guard, dialog, this.getSettings());
