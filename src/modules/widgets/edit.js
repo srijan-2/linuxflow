@@ -154,9 +154,8 @@ export class Edit {
     }
 
     _newHandle(kind) {
-        const handle = new St.Widget({style_class: 'sp-row sp-widget-handle', reactive: true, can_focus: true, track_hover: true,
-            layout_manager: new Clutter.BinLayout()});
-        const tools = new St.BoxLayout({x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.START, style_class: 'sp-widget-tools'});
+        const handle = new St.BoxLayout({style_class: 'sp-row sp-widget-handle', vertical: true, reactive: true, can_focus: true, track_hover: true});
+        const tools = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.END, style_class: 'sp-widget-tools'});
         const tool = (name, icon, shows, act) => {
             const b = button('', `${name} ${KINDS[kind].title}`, () => act(), icon);
             b._shows = shows;
@@ -166,6 +165,7 @@ export class Edit {
         tool('Make smaller', 'list-remove-symbolic', k => sizes(k).length > 1, () => this._size(kind, -1));
         tool('Make larger', 'list-add-symbolic', k => sizes(k).length > 1, () => this._size(kind, 1));
         tool('Remove', 'window-close-symbolic', () => true, () => this._remove(kind));
+        tools.translation_y = -36; // hangs above the widget, so it never covers what the widget says
         handle._tools = tools;
         handle.add_child(tools);
         handle.connect('button-press-event', (_a, event) => {
@@ -197,7 +197,7 @@ export class Edit {
     _nudge(kind, dx, dy) {
         const {cols, rows} = this._w.geometry;
         const at = this._w.cards.get(kind).cell;
-        this._apply(place(this._w.wanted(), kind, at.col + dx, at.row + dy, cols, rows), 'No room there');
+        this._apply(place(this._w.wanted(), kind, at.col + dx, at.row + dy, cols, rows, true), 'No room there');
     }
 
     _size(kind, step) {

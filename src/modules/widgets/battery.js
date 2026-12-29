@@ -12,7 +12,7 @@ export class Battery extends Card {
         super('battery', size, theme);
         this._icon = new St.Icon({icon_name: 'battery-symbolic', style_class: 'sp-text sp-widget-icon'});
         this._title = new St.Label({style_class: 'sp-title'});
-        this._more = new St.Label({style_class: 'sp-soft', visible: !this.compact});
+        this._more = new St.Label({style_class: 'sp-soft'});
         const text = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
         text.add_child(this._title);
         text.add_child(this._more);
@@ -47,9 +47,9 @@ export class Battery extends Card {
             return;
         const b = readBattery(this._proxy);
         this._icon.icon_name = b.present ? b.icon : 'battery-missing-symbolic';
-        this._title.text = b.present ? `${b.percentage} %  ${b.title}` : 'No battery';
-        this._more.text = b.present ? b.subtitle : 'This computer has none';
-        this.actor.accessible_name = `Battery, ${this._title.text}`;
+        this._title.text = b.present ? `${b.percentage} %` : 'No battery';
+        this._more.text = !b.present ? 'This computer has none' : this.compact || !b.subtitle ? b.title : `${b.title}\n${b.subtitle}`;
+        this.actor.accessible_name = `Battery, ${this._title.text}, ${this._more.text}`;
     }
 
     destroy() {

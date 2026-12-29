@@ -81,7 +81,7 @@ export class Widgets {
         Main.overview.connectObject('showing', () => this._check(), 'hidden', () => this._check(), this);
         global.display.list_all_windows().forEach(window => this._follow(window));
 
-        Main.wm.addKeybinding('edit-shortcut', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL,
+        Main.wm.addKeybinding('edit-shortcut', this._settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP,
             () => this.edit(!this._edit.active));
         this._menu();
         this._reload();

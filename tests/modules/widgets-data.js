@@ -5,6 +5,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {check, log, mock, mockCalls, pointer, shot, sleep, until} from '../harness/lib.js';
@@ -12,12 +13,14 @@ import {cardsModule, mod, prefix, start} from './widgets.js';
 
 const UPOWER = '/org/freedesktop/UPower/devices/DisplayDevice', DEVICE = 'org.freedesktop.UPower.Device';
 const entry = (kind, corner, col, row, size = 'small') => ({kind, size, corner, col, row});
-const call = (method, signature, args) => Gio.DBus.system.call_sync('org.spaces.Mock', '/mock', 'org.spaces.Mock', method,
+export const call = (method, signature, args) => Gio.DBus.system.call_sync('org.spaces.Mock', '/mock', 'org.spaces.Mock', method,
     new GLib.Variant(signature, args), null, 0, -1, null);
-const texts = actor => {
+export const texts = actor => {
     const out = [];
     (function walk(a) {
-        if (a.text !== undefined && a.visible)
+        if (!a.visible)
+            return;
+        if (a instanceof St.Label)
             out.push(a.text);
         a.get_children().forEach(walk);
     })(actor);
@@ -29,7 +32,7 @@ const PLAYER = `<node><interface name="org.mpris.MediaPlayer2.Player"><property 
 <property name="Metadata" type="a{sv}" access="read"/><property name="CanPlay" type="b" access="read"/><property name="CanGoNext" type="b" access="read"/>
 <property name="CanGoPrevious" type="b" access="read"/><method name="Play"/><method name="Pause"/><method name="PlayPause"/><method name="Next"/><method name="Previous"/></interface></node>`;
 
-class Fake {
+export class Fake {
     constructor(name) {
         this.calls = [];
         const call_ = what => () => this.calls.push(what);
@@ -134,7 +137,7 @@ export async function run() {
     check('weather: GNOME Weather is not installed: one line, nothing made', said().includes('GNOME Weather is not installed') && !source.client, said());
     const apps = Shell.AppSystem.get_default();
     const lookup = apps.lookup_app;
-    apps.lookup_app = name => (name === 'org.gnome.Weather.desktop' ? {} : lookup.call(apps, name));
+    apps.lookup_app = name => (name === 'org.gnome.Weather.desktop' ? {app_info: {has_key: () => false}} : lookup.call(apps, name));
     const gnome = new Gio.Settings({schema_id: 'org.gnome.shell.weather'});
     weather._setup();
     check('weather: installed, no place: says so, nothing made', said().includes('No place is set') && !source.client, said());
@@ -169,14 +172,14 @@ export async function run() {
     const ranged = () => mockCalls().some(c => c.startsWith('calendar SetTimeRange'));
     check('reminders: asks the calendar service for today', await until(ranged, 5000));
     check('reminders: none yet', texts(reminders.actor).some(t => /Nothing more today/.test(t)), texts(reminders.actor));
-    call('Event', 'ssxx', ['s\ne1\n', 'Dentist <b>now</b> & more', now + 3600, now + 7200]);
-    call('Event', 'ssxx', ['s\ne2\n', 'Long '.repeat(80), now + 4000, now + 5000]);
-    call('Event', 'ssxx', ['s\ne3\n', 'Already over', now - 7200, now - 3600]);
+    call('Event', '(ssxx)', ['s\ne1\n', 'Dentist <b>now</b> & more', now + 3600, now + 7200]);
+    call('Event', '(ssxx)', ['s\ne2\n', 'Long '.repeat(80), now + 4000, now + 5000]);
+    call('Event', '(ssxx)', ['s\ne3\n', 'Already over', now - 7200, now - 3600]);
     check('reminders: coming events, plain text, long ones cut', await until(() => texts(reminders.actor).some(t => t.startsWith('Dentist <b>now</b>')), 5000) &&
         texts(reminders.actor).every(t => t.length <= 120) && !texts(reminders.actor).includes('Already over'), texts(reminders.actor));
     check('reminders: no label uses markup', !(function find(a) { return a.clutter_text?.use_markup || a.get_children().some(find); })(reminders.actor));
     await shot(`${prefix}-reminders`);
-    call('Event', 'ssxx', ['s\ne1\n', '', 0, 0]);
+    call('Event', '(ssxx)', ['s\ne1\n', '', 0, 0]);
     check('reminders: a removed event goes', await until(() => !texts(reminders.actor).some(t => t.startsWith('Dentist')), 5000), texts(reminders.actor));
 
     // J4 services
@@ -194,11 +197,11 @@ export async function run() {
     check('services: only valid entries are shown', !line().includes('passwd') && !line().includes('bad name') && line().includes('mock.service') && line().includes(`127.0.0.1:${port}`) && !line().includes('70000'), line());
     check('services: unit states by D-Bus', await until(() => line().includes('running') && line().includes('failed') && line().includes('not loaded'), 5000), line());
     check('services: it subscribed, and nothing else was asked of systemd', mockCalls().includes('systemd Subscribe') && !mockCalls().some(c => /Start|Stop|Restart|Kill/.test(c)), mockCalls());
-    call('Unit', 'sss', ['late.service', 'active', 'running']);
+    call('Unit', '(sss)', ['late.service', 'active', 'running']);
     check('services: a unit that appears is followed', await until(() => texts(services.actor).filter(t => t === 'running').length === 2, 5000), line());
-    call('Unit', 'sss', ['late.service', 'inactive', 'dead']);
+    call('Unit', '(sss)', ['late.service', 'inactive', 'dead']);
     check('services: a state change arrives by signal', await until(() => texts(services.actor).includes('inactive'), 5000), line());
-    call('Unit', 'sss', ['late.service', '', '']);
+    call('Unit', '(sss)', ['late.service', '', '']);
     check('services: a removed unit is "not loaded"', await until(() => texts(services.actor).filter(t => t === 'not loaded').length === 1, 5000), line());
     check('services: a listening port is open, tried on 127.0.0.1 only', await until(() => texts(services.actor).includes('open'), 5000) && connections >= 1, `${line()} ${connections}`);
     const tried = connections;

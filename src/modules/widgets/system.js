@@ -23,7 +23,7 @@ class Meter {
         this._value = new St.Label({style_class: 'sp-text', x_align: Clutter.ActorAlign.END, x_expand: true});
         row.add_child(new St.Label({text: name, style_class: 'sp-soft'}));
         row.add_child(this._value);
-        this._fill = new St.Widget({style_class: 'sp-lume sp-widget-fill', x_align: Clutter.ActorAlign.START});
+        this._fill = new St.Widget({style_class: 'sp-lume sp-widget-fill', x_expand: true, x_align: Clutter.ActorAlign.START});
         const track = new St.Widget({style_class: 'sp-chip sp-widget-track', layout_manager: new Clutter.BinLayout(), width});
         track.add_child(this._fill);
         this.actor.add_child(row);
@@ -44,7 +44,9 @@ export class System extends Card {
         this._cpu = new Meter('Processor', width);
         this._mem = new Meter('Memory', width);
         this._disk = new Meter('Disk', width);
-        [this._cpu, this._mem, this._disk].forEach(m => this.actor.add_child(m.actor));
+        const meters = new St.BoxLayout({vertical: true, y_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'sp-widget-meters'});
+        [this._cpu, this._mem, this._disk].forEach(m => meters.add_child(m.actor));
+        this.actor.add_child(meters);
         this._cancel = null;
     }
 

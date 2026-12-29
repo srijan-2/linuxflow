@@ -55,9 +55,10 @@
 .sp-widget-row { spacing: 12px; }
 .sp-widget-icon { icon-size: 32px; }
 .sp-widget-month { padding-top: 4px; }
-.sp-widget-day { padding: 2px 0; min-width: 1.6em; }
-.sp-badge.sp-widget-today { padding: 2px 4px; border-radius: 99px; font-size: 1em; }
+.sp-widget-day { padding: 0; }
+.sp-badge.sp-widget-today { padding: 0 1px; border-radius: 99px; font-size: 1em; }
 .sp-widget-meter { spacing: 2px; }
+.sp-widget-meters { spacing: 10px; }
 .sp-chip.sp-widget-track { height: 6px; padding: 0; border-radius: 3px; }
 .sp-widget-fill { height: 6px; border-radius: 3px; }
 .sp-widget-list { spacing: 4px; }

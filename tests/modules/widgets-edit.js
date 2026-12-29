@@ -6,7 +6,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {check, pointer, press, shot, sleep, until} from '../harness/lib.js';
+import {check, log, pointer, press, shot, sleep, until} from '../harness/lib.js';
 import {cardsModule, mod, prefix, start} from './widgets.js';
 
 const entry = (kind, corner, col, row, size = 'small') => ({kind, size, corner, col, row});
@@ -71,14 +71,16 @@ export async function run() {
         await press(Clutter.KEY_Tab);
     check('Tab moves between widgets', focus() === 'clock');
     const {col, row} = of(w, 'clock') ?? {col: 0, row: 0};
-    await press(Clutter.KEY_Right);
-    await press(Clutter.KEY_Right);
     await press(Clutter.KEY_Down);
-    check('arrows move the focused widget one cell each', await until(() => of(w, 'clock')?.col === col + 2 && of(w, 'clock')?.row === row + 1, 2000), JSON.stringify(stored(w)));
+    check('an arrow into another widget does nothing, and says so', of(w, 'clock').row === row && edit()._note.text.includes('No room'), JSON.stringify(stored(w)));
+    for (let i = 0; i < 3; i++)
+        await press(Clutter.KEY_Right);
+    await press(Clutter.KEY_Down);
+    check('arrows move the focused widget one cell each', await until(() => of(w, 'clock')?.col === col + 3 && of(w, 'clock')?.row === row + 1, 2000), JSON.stringify(stored(w)));
     check('focus stays on it', focus() === 'clock');
-    await press(Clutter.KEY_Left);
-    await press(Clutter.KEY_Left);
     await press(Clutter.KEY_Up);
+    for (let i = 0; i < 4; i++)
+        await press(Clutter.KEY_Left);
     await press(Clutter.KEY_Up);
     check('at the edge it stays on the screen', of(w, 'clock').col === 0 && of(w, 'clock').row === 0, JSON.stringify(of(w, 'clock')));
     while (focus() !== 'calendar')
@@ -127,6 +129,7 @@ export async function run() {
     const tools = buttons(edit()._handles.get('calendar'));
     await pointer.click(...pointer.center(tools.find(t => t.accessible_name.startsWith('Make larger'))));
     check('the buttons on a widget work: larger', await until(() => of(w, 'calendar').size === 'medium', 2000));
+    await sleep(400);
     await pointer.click(...pointer.center(buttons(edit()._handles.get('calendar')).find(t => t.accessible_name.startsWith('Remove'))));
     check('remove', await until(() => !of(w, 'calendar'), 2000));
     await shot(`${sz}-edit-2`);
@@ -136,12 +139,12 @@ export async function run() {
     check('Done ends it', await until(() => !edit().active, 2000));
     await sleep(300);
     check('the layout lasts: switched off and on, the same widgets', await (async () => {
-        const kinds = [...w.cards.keys()].join();
+        const kinds = [...w.cards.keys()].sort().join();
         ext._settings.set_boolean('module-widgets', false);
         await sleep(300);
         ext._settings.set_boolean('module-widgets', true);
         await sleep(600);
-        return [...mod(ext).cards.keys()].join() === kinds;
+        return [...mod(ext).cards.keys()].sort().join() === kinds;
     })());
 
     // off in the middle of an edit
@@ -173,13 +176,22 @@ export async function run() {
 
     // 20 x on/off leaves nothing
     mod(ext)._settings.reset('layout');
-    const count = () => [Main.layoutManager._backgroundGroup, Main.uiGroup].map(g => { let n = 0; (function walk(a) { n++; a.get_children().forEach(walk); })(g); return n; }).join('+');
+    const tally = (a = Main.uiGroup, out = new Map()) => {
+        if (a === Main.overview._overview.controls.appDisplay)
+            return out; // GNOME fills its app grid when it finds the time
+        const k = `${a.constructor.name}.${a.style_class ?? ''}`;
+        out.set(k, (out.get(k) ?? 0) + 1);
+        a.get_children().forEach(c => tally(c, out));
+        return out;
+    };
+    const count = () => [Main.layoutManager._backgroundGroup, Main.uiGroup].map(g => [...tally(g).values()].reduce((a, b) => a + b, 0)).join('+');
     const sheets = () => St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().length;
     ext._settings.set_boolean('module-widgets', false);
     await sleep(400);
     menu().open();
     menu().close();
     const base = [count(), sheets()];
+    const was = tally();
     for (let i = 0; i < 20; i++) {
         ext._settings.set_boolean('module-widgets', true);
         await sleep(80);
@@ -192,6 +204,7 @@ export async function run() {
     await sleep(500);
     menu().open();
     menu().close();
+    log('grown', [...tally()].filter(([k, n]) => n > (was.get(k) ?? 0)).map(([k, n]) => `${was.get(k) ?? 0}->${n} ${k}`).slice(0, 10).join('; '));
     check('20 x on and off: no actors, stylesheets, timers or menu items left', JSON.stringify([count(), sheets()]) === JSON.stringify(base) && timers.size === 0 && items().length === 0 && Main.modalCount === 0,
         `${base} ${count()} ${sheets()} ${timers.size} ${items().length}`);
 }

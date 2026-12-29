@@ -120,8 +120,9 @@ export function anchor({col, row, w, h}, cols, rows) {
 }
 
 // Moves one widget so its top left is at (col, row) if that is free, else to the free place nearest. The moved widget
-// goes first: it keeps what it was given. Returns the new list, or null when there is no room.
-export function place(entries, kind, col, row, cols, rows) {
+// goes first: it keeps what it was given. exact: only that place (a step with the arrow keys). Returns the new list, or
+// null when there is no room.
+export function place(entries, kind, col, row, cols, rows, exact = false) {
     const entry = entries.find(e => e.kind === kind);
     const others = entries.filter(e => e.kind !== kind);
     const taken = [...resolve(others, cols, rows).values()].filter(Boolean);
@@ -129,7 +130,8 @@ export function place(entries, kind, col, row, cols, rows) {
     if (w > cols || h > rows)
         return null;
     const want = {col: Math.min(Math.max(col, 0), cols - w), row: Math.min(Math.max(row, 0), rows - h), w, h};
-    const rect = taken.some(t => overlap(want, t)) ? nearestFree(want, taken, cols, rows) : want;
+    const busy = taken.some(t => overlap(want, t));
+    const rect = busy ? exact ? null : nearestFree(want, taken, cols, rows) : want;
     return rect ? [{...entry, ...anchor(rect, cols, rows)}, ...others] : null;
 }
 

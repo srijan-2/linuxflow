@@ -56,6 +56,7 @@ check('a move onto another widget goes to the nearest free place', (() => {
     const r = resolve(place(layout, 'clock', 20, 0, 23, 12), 23, 12).get('clock');
     return !(r.col + r.w > 20 && r.col < 23 && r.row < 3) && Math.abs(r.col - 20) <= 4;
 })(), obj(resolve(place(layout, 'clock', 20, 0, 23, 12), 23, 12)));
+check('a step with the arrows is exact or nothing', place(layout, 'clock', 20, 0, 23, 12, true) === null && same(resolve(place(layout, 'clock', 1, 0, 23, 12, true), 23, 12).get('clock'), {col: 1, row: 0, w: 3, h: 2}));
 check('a move off the screen is pulled back', same(resolve(place(layout, 'clock', -5, -5, 23, 12), 23, 12).get('clock'), {col: 0, row: 0, w: 3, h: 2}));
 check('no room to move is null', place([entry('media', 'tl', 0, 0), entry('system', 'tl', 0, 0, 'medium')], 'system', 0, 0, 4, 2) === null);
 const larger = resize(layout, 'battery', 'medium', 23, 12);
