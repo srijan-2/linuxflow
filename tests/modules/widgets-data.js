@@ -77,7 +77,7 @@ export async function run() {
     check('weather is off by default: not created, not offered', !card('weather') && !w.addable().includes('weather'), [...w.cards.keys()]);
     check('battery: time left and power from UPower', await until(() => texts(card('battery').actor).join('|').includes('72 %') &&
         texts(card('battery').actor).join('|').includes('2 h 30 min left'), 5000), texts(card('battery').actor));
-    check('battery: power and health on the medium one', texts(card('battery').actor).join().includes('9.5 W out'), texts(card('battery').actor));
+    check('battery: power and health on the medium one', texts(card('battery').actor).join().includes('9.5 W · Health 83 %'), texts(card('battery').actor));
     mock(UPOWER, DEVICE, 'State', GLib.Variant.new_uint32(1));
     mock(UPOWER, DEVICE, 'TimeToFull', new GLib.Variant('x', 3600));
     mock(UPOWER, DEVICE, 'Percentage', GLib.Variant.new_double(80));

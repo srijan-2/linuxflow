@@ -300,8 +300,13 @@ async function accentTests(ext) {
     await until(() => theme._accent, 3000);
     wallpaper('/no/such/file.png');
     check('so does a missing one', await until(() => theme._accent === null, 3000), theme._accent);
-    wallpaper(`${PICTURES}/contest/noble.xml`);
-    check('a slideshow works', await until(() => theme._accent, 15000)); // a large picture
+    // one of our own: Ubuntu's has grey pictures at some times of the day
+    make(0x2e8b57);
+    const start = Object.entries({year: 2009, month: 8, day: 4, hour: 0, minute: 0, second: 0}).map(([k, v]) => `<${k}>${v}</${k}>`).join('');
+    GLib.file_set_contents(`${GLib.get_home_dir()}/show.xml`, `<background><starttime>${start}</starttime>
+        <static><duration>3600.0</duration><file>${file}</file></static></background>`);
+    wallpaper(`${GLib.get_home_dir()}/show.xml`);
+    check('a slideshow works', await until(() => theme._accent, 5000));
     log('slideshow', theme._accent);
     theme.disconnect(id);
 
