@@ -24,8 +24,10 @@ export class Clock extends Card {
         super('clock', size, theme);
         this._time = new St.Label({style_class: 'sp-display sp-widget-time', y_align: Clutter.ActorAlign.CENTER});
         this._date = label('', 'sp-soft');
-        this.actor.add_child(this._time);
-        this.actor.add_child(this._date);
+        const both = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER, y_expand: true});
+        both.add_child(this._time);
+        both.add_child(this._date);
+        this.actor.add_child(both);
         gnome().connectObject('changed::clock-format', () => this.seen && this.start(), this);
         // the time zone is the file /etc/localtime points to
         this._zone = Gio.File.new_for_path('/etc/localtime').monitor_file(Gio.FileMonitorFlags.NONE, null);

@@ -61,7 +61,7 @@ export class Widgets {
         this.root = new Clutter.Actor({name: 'spaces-widgets', reactive: false});
         group.add_child(this.root);
         this._edit = new Edit(this);
-        group.connectObject('actor-added', () => this._raise(), this);
+        group.connectObject('child-added', () => this._raise(), this);
 
         this._settings.connectObject(
             'changed::layout', () => this._reload(),
