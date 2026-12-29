@@ -12,6 +12,7 @@ import {Backdrop} from './modules/depth/backdrop.js';
 import {DEPTH_CACHE} from './modules/depth/paths.js';
 
 const MAX_JSON = 64 << 10, MAX_BYTES = 200 << 20, MAX_PIXELS = 120e6; // the same limits as when the files are made
+const MAX_SIDE = 2880; // of what is in front, as in cut.py
 const MAIN = 'spaces@antimatter-labs';
 const {ZOOM} = GDesktopEnums.BackgroundStyle;
 
@@ -36,10 +37,10 @@ async function regular(path, limit, cancellable, flags = Gio.FileQueryInfoFlags.
     return file;
 }
 
-async function picture(path, cancellable, flags) {
+async function picture(path, cancellable, flags, side = Infinity) {
     const file = await regular(path, MAX_BYTES, cancellable, flags);
     const [format, width, height] = await GdkPixbuf.Pixbuf.get_file_info_async(path, cancellable);
-    need(format && width * height <= MAX_PIXELS);
+    need(format && width * height <= MAX_PIXELS && Math.max(width, height) <= side);
     return file;
 }
 
@@ -147,7 +148,7 @@ export async function foreground(folder, screen, cancellable) {
         need(typeof folder === 'string' && folder.startsWith(`${DEPTH_CACHE}/`) &&
             /^[0-9a-f]{8,64}$/.test(folder.slice(DEPTH_CACHE.length + 1)));
         const {size} = await json(`${folder}/meta.json`, cancellable);
-        const file = await picture(`${folder}/foreground.png`, cancellable, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+        const file = await picture(`${folder}/foreground.png`, cancellable, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, MAX_SIDE);
         const stream = await file.read_async(GLib.PRIORITY_DEFAULT, cancellable);
         const pixbuf = await GdkPixbuf.Pixbuf.new_from_stream_async(stream, cancellable);
         need(pixbuf.has_alpha && size[0] === pixbuf.width && size[1] === pixbuf.height);

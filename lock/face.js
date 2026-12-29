@@ -28,6 +28,7 @@ const NEEDED = ['_adjustment', '_backgroundGroup', '_clock', '_notificationsBox'
 const LARGE_RATIO = 3; // digits and symbols; small text has 4.5, legible()'s own
 const RISE = 0.04; // of the screen: how far the digits come up when they appear
 const RIM = 8; // pixels around the digits that belong to them: soft edges, overhanging shapes
+const MEDIA_PAUSE = 500; // ms between two updates of the player's card
 const NOTIFICATION_RATIO = 7; // GNOME's notification bubbles lighten what is behind their text
 
 const color = ([red, green, blue]) => new Clutter.Color({red, green, blue, alpha: 255});
@@ -62,16 +63,22 @@ export class Face {
         dialog.insert_child_above(layer, dialog._backgroundGroup);
         const follow = () => {
             const prompt = dialog._adjustment.value; // 0: clock, 1: prompt
+            const back = !layer.visible && prompt < 1;
             layer.opacity = 255 * (1 - prompt);
             layer.visible = prompt < 1;
+            if (back && this._content)
+                this._later(); // what changed meanwhile
         };
         guard.connect(dialog._adjustment, 'notify::value', follow);
         follow();
 
         const {cancellable} = guard;
         const look = await current(cancellable);
-        this._background = look && await drawn(look);
+        const background = look && await drawn(look);
+        if (guard.closed)
+            background?.run_dispose(); // the clean-up has already been
         guard.check();
+        this._background = background;
         this._showPictures(look?.everywhere);
         this._hideStockClock();
         [this._pixels, this._front] = await Promise.all([
@@ -145,7 +152,8 @@ export class Face {
         if (settings.get_boolean('show-media')) {
             const titles = settings.get_boolean('show-media-title') &&
                 new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'}).get_boolean('show-in-lock-screen');
-            this._media = new Media(guard, () => this._later());
+            this._media = new Media(guard, () => this._onMedia());
+            guard.undo(() => this._pause && GLib.source_remove(this._pause));
             this._card = new Card(guard, this._media, this._tokens, titles);
             this._layer.add_child(this._card.actor);
         }
@@ -166,7 +174,22 @@ export class Face {
     _later() {
         this._waiting ||= global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, this._guard.wrap(() => {
             this._waiting = 0;
-            this._arrange();
+            if (this._layer.visible)
+                this._arrange();
+            return GLib.SOURCE_REMOVE;
+        }));
+    }
+
+    // At once, then not again for a while: a player may say something new hundreds of times a second.
+    _onMedia() {
+        this._missed = !!this._pause;
+        if (this._pause)
+            return;
+        this._later();
+        this._pause = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MEDIA_PAUSE, this._guard.wrap(() => {
+            this._pause = 0;
+            if (this._missed)
+                this._onMedia();
             return GLib.SOURCE_REMOVE;
         }));
     }
@@ -188,7 +211,7 @@ export class Face {
         // the same words GNOME uses, so they are translated
         const date = formatDateWithCFormatString(new Date(), Shell.util_translate_time_string('%A %B %-d'));
         this._date = this._time.half ? `${date} · ${this._time.half}` : date;
-        if (this._content)
+        if (this._content && this._layer.visible)
             this._arrange();
     }
 
@@ -213,10 +236,18 @@ export class Face {
         const stock = place(dialog._stack);
         const playing = card ? this._media.now : null;
         const text = this._style ? lines(this._style, this._time) : [];
-        const plan = JSON.stringify([text.map(line => line.length), this._date, dialog._clock._hint?.text, news, playing,
-            this._style ? null : stock]);
+        // Of the player only what changes the room it needs. Building all this anew leaves so much garbage that a
+        // player with ever new titles once hung the Shell.
+        const plan = JSON.stringify([text.map(line => line.length), this._date, dialog._clock._hint?.text, news,
+            playing && [!!playing.title, !!playing.artist], this._style ? null : stock]);
+        const fill = () => {
+            card.show(playing, screen);
+            card.actor.x = Math.round(screen.x + (screen.width - card.actor.width) / 2);
+        };
         if (plan === this._plan) {
             this._rows.forEach((row, i) => (row.text = text[i]));
+            if (card?.actor.visible)
+                fill();
             return;
         }
         this._plan = plan;
@@ -234,13 +265,14 @@ export class Face {
             this._shade([[news, {ink: this._tokens.ink, ratio: NOTIFICATION_RATIO}]], screen.height * 0.2);
 
         const end = (news ? news.y : screen.height) - screen.height * 0.03;
-        card?.show(playing, screen);
+        if (card)
+            fill();
         const [, tall] = playing ? card.actor.get_preferred_height(-1) : [0, 0];
         let y = this._style ? this._addClock(text, end) : this._shadeOther(stock);
         if (card) {
             card.actor.visible = !!playing && y + tall < end;
             this._layer.set_child_above_sibling(card.actor, null);
-            card.actor.set_position(...[screen.x + (screen.width - card.actor.width) / 2, screen.y + y].map(Math.round));
+            card.actor.y = Math.round(screen.y + y);
             if (card.actor.visible)
                 y += tall + screen.height * 0.03;
         }

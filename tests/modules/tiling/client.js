@@ -120,5 +120,5 @@ export async function setup(options = {}, ...modules) {
     await until(() => !Main.overview.visible);
     await sleep(300);
     await pointer.click(960, 600);
-    return {ext, settings, tiling: () => ext._modules.get('tiling')};
+    return {ext, settings, tiling: () => ext._modules?.get('tiling')};
 }

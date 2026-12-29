@@ -9,6 +9,7 @@ import St from 'gi://St';
 const PREFIX = 'org.mpris.MediaPlayer2';
 const BUS = 'org.freedesktop.DBus';
 const MAX_TEXT = 200;
+const MAX_PLAYERS = 16; // any program can take as many names as it likes, and each costs time and memory
 
 Gio._promisify(Gio.DBusProxy, 'new', 'new_finish');
 Gio._promisify(Gio.DBusConnection.prototype, 'call', 'call_finish');
@@ -21,6 +22,8 @@ export class Media {
         this._guard = guard;
         this._changed = changed;
         this._players = new Map(); // bus name -> proxy; the one that changed last is at the end
+        this._pending = 0;
+        this._add = guard.wrap(this._add.bind(this)); // nobody waits for what it promises
         const bus = Gio.DBus.session;
         const watch = bus.signal_subscribe(BUS, BUS, 'NameOwnerChanged', '/org/freedesktop/DBus', PREFIX,
             Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, guard.wrap((_bus, _sender, _path, _iface, _signal, args) => {
@@ -68,12 +71,17 @@ export class Media {
     }
 
     async _add(name) {
+        if (this._players.size + this._pending >= MAX_PLAYERS)
+            return;
         let player;
+        this._pending++;
         try {
             player = await Gio.DBusProxy.new(Gio.DBus.session, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, name,
                 '/org/mpris/MediaPlayer2', `${PREFIX}.Player`, this._guard.cancellable);
         } catch {
             return; // gone again, or locked screen gone
+        } finally {
+            this._pending--;
         }
         if (this._guard.closed || !player.g_name_owner)
             return;

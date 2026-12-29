@@ -52,6 +52,8 @@ if wanted "auto restore over repeated logins"; then
 fi
 if wanted preferences; then shell "$root/tests/shell-prefs.js"; fi
 if wanted "lock screen"; then shell "$root/tests/lock.js"; fi
+if wanted "lock screen: Ubuntu's session"; then MODE=ubuntu shell "$root/tests/lock.js"; fi
+if wanted "lock screen: hostile programs"; then KILL=400 shell "$root/tests/lock-hostile.js" 'Spaces Lock: left'; fi
 if wanted "lock screen: relocking"; then shell "$root/tests/lock-relock.js" 'Object (Gio\.DBusProxy|\.Gjs_ui_unlockDialog_UnlockDialog) '; fi
 if wanted "lock screen: failures"; then
     KILL=600 shell "$root/tests/lock-failures.js" 'Spaces Lock: (left|could not)'

@@ -29,7 +29,10 @@ export class Guard {
     }
 
     undo(step) {
-        this._steps.push(step);
+        if (this.closed)
+            this._run(step); // closed while something was still starting
+        else
+            this._steps.push(step);
     }
 
     connect(object, signal, fn) {
@@ -45,12 +48,15 @@ export class Guard {
     close() {
         this.closed = true;
         this.cancellable.cancel();
-        while (this._steps.length) {
-            try {
-                this._steps.pop()();
-            } catch (e) {
-                console.error(`Spaces Lock: could not clean up completely: ${describe(e)}`);
-            }
+        while (this._steps.length)
+            this._run(this._steps.pop());
+    }
+
+    _run(step) {
+        try {
+            step();
+        } catch (e) {
+            console.error(`Spaces Lock: could not clean up completely: ${describe(e)}`);
         }
     }
 

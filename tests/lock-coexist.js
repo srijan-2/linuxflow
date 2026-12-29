@@ -18,7 +18,7 @@ export async function run() {
     tell(picture, FOLDER);
     await until(() => lookup());
     if (!Main.extensionManager.lookup(OTHER)) {
-        log('ok   skipped: the other extension is not installed');
+        log('skipped, not tested: the other extension is not installed');
         return;
     }
     const theirs = async name => {

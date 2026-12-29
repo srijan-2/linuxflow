@@ -38,6 +38,7 @@ export async function run({openWindow, windows}) {
 
     // --- 30 times ---
     const faces = [];
+    let good = 0;
     for (let round = 1; round <= 30; round++) {
         await lock();
         const ok = await until(() => state(LOCK) === ACTIVE && state(SPACES) === INACTIVE && clockShown(), 5000);
@@ -48,11 +49,13 @@ export async function run({openWindow, windows}) {
         faces.push(new WeakRef(face()));
         await unlock();
         const off = await until(() => state(LOCK) === INACTIVE && state(SPACES) === ACTIVE);
-        if (!ok || !off || !wall || used._steps.length || !used.closed || guard())
+        if (ok && off && wall && !used._steps.length && used.closed && !guard())
+            good++;
+        else
             check(`round ${round}`, false, `${ok} ${off} ${used._steps.length}`);
     }
     await sleep(500);
-    check('30 times on while locked and off afterwards, every step undone', true);
+    check('30 times on while locked and off afterwards, every step undone', good === 30, good);
     const used = memory(); // collects garbage
     await sleep(1000);
     memory();
