@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.spaces.widgets" path="/org/gnome/shell/extensions/spaces/widgets/">
+    <key name="layout" type="s">
+      <default>''</default>
+      <summary>Which widgets are on the desktop and where (JSON; empty means the first-start layout, Clock and Calendar)</summary>
+    </key>
+    <key name="fade" type="b">
+      <default>false</default>
+      <summary>Make the widgets more transparent while windows are open on the screen</summary>
+    </key>
+    <key name="weather" type="b">
+      <default>false</default>
+      <summary>Allow the Weather widget, which uses the network through GNOME Weather's own service</summary>
+    </key>
+    <key name="units" type="as">
+      <default>[]</default>
+      <summary>systemd user units shown by Services, at most 8</summary>
+    </key>
+    <key name="ports" type="au">
+      <default>[]</default>
+      <summary>Local TCP ports (127.0.0.1) shown by Services, at most 8</summary>
+    </key>
+    <key name="edit-shortcut" type="as">
+      <default>[]</default>
+      <summary>Start or end editing the widgets</summary>
+    </key>
+    <key name="edit-request" type="b">
+      <default>false</default>
+      <summary>Preferences set this to ask the Shell to start editing; the Shell sets it back at once</summary>
+    </key>
+  </schema>
+</schemalist>

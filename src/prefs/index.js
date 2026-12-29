@@ -11,6 +11,7 @@ import * as Glass from './glass.js';
 import {monitors} from './monitors.js';
 import {fill as motion} from './motion.js';
 import {tiling} from './tiling.js';
+import * as Widgets from './widgets.js';
 
 export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
@@ -20,6 +21,7 @@ export const PAGES = {
     tiling,
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
     control: {title: 'Control', subtitle: 'Focus, battery, media, on-screen displays, grouped notifications, sound devices', fill: Control.fill},
+    widgets: {title: 'Widgets', subtitle: 'Clock, calendar, battery, media and more on the desktop, below your windows', fill: Widgets.fill},
     depth: DepthPage,
     monitors,
 };

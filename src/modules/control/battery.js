@@ -9,8 +9,22 @@ import {QuickToggle} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {batteryText} from './logic.js';
 import {install, uninstall} from './quick.js';
 
-const PATH = '/org/freedesktop/UPower/devices/DisplayDevice';
-const IFACE = 'org.freedesktop.UPower.Device';
+export const PATH = '/org/freedesktop/UPower/devices/DisplayDevice';
+export const IFACE = 'org.freedesktop.UPower.Device';
+
+// What a UPower device proxy says as {present, title, subtitle, icon, percentage}; also used by the Widgets module
+export function readBattery(proxy) {
+    const get = name => proxy.get_cached_property(name)?.deepUnpack();
+    if (!get('IsPresent'))
+        return {present: false};
+    return {
+        present: true, icon: get('IconName') || 'battery-symbolic', percentage: Math.round(get('Percentage') ?? 0),
+        ...batteryText({
+            state: get('State'), timeToEmpty: get('TimeToEmpty'), timeToFull: get('TimeToFull'),
+            energyRate: get('EnergyRate'), energyFull: get('EnergyFull'), energyFullDesign: get('EnergyFullDesign'),
+        }),
+    };
+}
 
 const BatteryItem = GObject.registerClass(
 class BatteryItem extends QuickToggle {
@@ -50,16 +64,12 @@ export class Battery {
     }
 
     _sync() {
-        const get = name => this._proxy.get_cached_property(name)?.deepUnpack();
-        if (!get('IsPresent')) {
+        const {present, title, subtitle, icon} = readBattery(this._proxy);
+        if (!present) {
             this._item.visible = false;
             return;
         }
-        const {title, subtitle} = batteryText({
-            state: get('State'), timeToEmpty: get('TimeToEmpty'), timeToFull: get('TimeToFull'),
-            energyRate: get('EnergyRate'), energyFull: get('EnergyFull'), energyFullDesign: get('EnergyFullDesign'),
-        });
-        this._item.set({title, subtitle, iconName: get('IconName') || 'battery-symbolic', visible: true});
+        this._item.set({title, subtitle, iconName: icon, visible: true});
         this._item.accessible_name = `Battery, ${title}${subtitle ? `, ${subtitle}` : ''}`;
     }
 }

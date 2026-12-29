@@ -110,6 +110,8 @@ left. See [SECURITY.md](SECURITY.md).
 | `modules/control/notifications.js` | `dateMenu._messageList`, `_notificationSection._list`, `_addSection`, `_clearButton`; `Message._header`, `_updateExpandButton`; `moveMessage` override | grouping in GNOME's own list |
 | `modules/control/media.js` | `MprisPlayer._close()` | nothing else lets go of its proxies |
 | `modules/control/osd.js` | own `show` and `hideAll` on `Main.osdWindowManager`, removed with `delete` | Glass overrides the prototype's; both must come and go in any order |
+| `modules/widgets.js` | `Main.layoutManager._backgroundGroup`; `BackgroundMenu.prototype.open` | above the wallpaper and below all windows without any stacking of our own; an entry in the desktop's menu |
+| `modules/widgets/{reminders,weather}.js` | `DBusEventSource`, `WeatherClient` of the date menu | GNOME's own calendar and weather, nothing asked twice |
 | `modules/tiling.js` | `Main.wm.setCustomKeybindingHandler`, `Meta.keybindings_set_custom_handler` | GNOME's own keys for left, right and restore, with our tiles |
 | `modules/tiling/rival.js` | `extensionManager.lookup()` and its state signal; writes the two extension lists when the user asks for it | never two that tile |
 | `modules/tiling/switcher.js` | `SwitcherPopup`, `SwitcherList`: `_items`, `_switcherList`, `_select`, `_showImmediately`, `_disableHover` | the grab, the modifier and scrolling are GNOME's |

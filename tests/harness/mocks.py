@@ -14,6 +14,7 @@ from gi.repository import GLib
 
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SystemBus()
+session = dbus.SessionBus()  # the test's private one
 PROPS = 'org.freedesktop.DBus.Properties'
 objects, calls = {}, []
 
@@ -21,8 +22,8 @@ objects, calls = {}, []
 class Object(dbus.service.Object):
     """One path with fixed properties per interface."""
 
-    def __init__(self, path, interfaces):
-        super().__init__(bus, path)
+    def __init__(self, path, interfaces, on=None):
+        super().__init__(on or bus, path)
         self.path, self.interfaces = path, interfaces
         objects[path] = self
 
@@ -165,6 +166,69 @@ class DisplayManager(Object):
         return channel.address
 
 
+# ---- on the private session bus: the user's systemd and the Shell's calendar service ----
+SD = 'org.freedesktop.systemd1'
+CAL = 'org.gnome.Shell.CalendarServer'
+unit_paths, events = {}, {}
+
+
+def unit_path(name):
+    return '/org/freedesktop/systemd1/unit/' + name.replace('.', '_2e').replace('-', '_2d').replace('@', '_40')
+
+
+class Systemd(Object):
+    @dbus.service.method(f'{SD}.Manager', in_signature='s', out_signature='o')
+    def GetUnit(self, name):
+        if name not in unit_paths:
+            raise dbus.DBusException(f'unit {name} not loaded', name=f'{SD}.NoSuchUnit')
+        return dbus.ObjectPath(unit_paths[name])
+
+    subscribers = set()  # like systemd: once per connection
+
+    @dbus.service.method(f'{SD}.Manager', sender_keyword='sender')
+    def Subscribe(self, sender=None):
+        if sender in self.subscribers:
+            raise dbus.DBusException('already subscribed', name=f'{SD}.AlreadySubscribed')
+        self.subscribers.add(sender)
+        calls.append('systemd Subscribe')
+
+    @dbus.service.method(f'{SD}.Manager', sender_keyword='sender')
+    def Unsubscribe(self, sender=None):
+        self.subscribers.discard(sender)
+        calls.append('systemd Unsubscribe')
+
+    @dbus.service.signal(f'{SD}.Manager', signature='so')
+    def UnitNew(self, name, path):
+        pass
+
+    @dbus.service.signal(f'{SD}.Manager', signature='so')
+    def UnitRemoved(self, name, path):
+        pass
+
+
+class CalendarServer(Object):
+    @dbus.service.method(CAL, in_signature='xxb')
+    def SetTimeRange(self, since, until, force):
+        calls.append(f'calendar SetTimeRange {since} {until}')
+        self.send([e for e in events.values() if e[3] > since and e[2] < until])
+
+    def send(self, found):
+        self.EventsAddedOrUpdated(dbus.Array([(i, s, dbus.Int64(a), dbus.Int64(b), dbus.Dictionary({}, signature='sv'))
+                                              for i, s, a, b in found], signature='(ssxxa{sv})'))
+
+    @dbus.service.signal(CAL, signature='a(ssxxa{sv})')
+    def EventsAddedOrUpdated(self, found):
+        pass
+
+    @dbus.service.signal(CAL, signature='as')
+    def EventsRemoved(self, ids):
+        pass
+
+
+systemd = Systemd('/org/freedesktop/systemd1', {f'{SD}.Manager': {}}, session)
+calendar = CalendarServer('/org/gnome/Shell/CalendarServer', {CAL: {'HasCalendars': True}}, session)
+
+
 class Control(dbus.service.Object):
     @dbus.service.method('org.spaces.Mock', in_signature='sssv')
     def Set(self, path, interface, name, value):
@@ -173,6 +237,30 @@ class Control(dbus.service.Object):
     @dbus.service.method('org.spaces.Mock', out_signature='as')
     def Calls(self):
         return dbus.Array(calls, signature='s')
+
+    @dbus.service.method('org.spaces.Mock', in_signature='sss')
+    def Unit(self, name, state, sub):
+        """A user unit: a new one appears, a known one changes, an empty state removes it."""
+        path = unit_path(name)
+        if not state:
+            unit_paths.pop(name, None)
+            systemd.UnitRemoved(name, path)
+        elif name in unit_paths:
+            objects[path].change(f'{SD}.Unit', 'SubState', sub)
+            objects[path].change(f'{SD}.Unit', 'ActiveState', state)
+        else:
+            unit_paths[name] = path
+            Object(path, {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
+            systemd.UnitNew(name, path)
+
+    @dbus.service.method('org.spaces.Mock', in_signature='ssxx')
+    def Event(self, ident, summary, start, end):
+        """A calendar event; an empty summary removes it."""
+        if summary:
+            events[ident] = (ident, summary, start, end)
+            calendar.send([events[ident]])
+        elif events.pop(ident, None):
+            calendar.EventsRemoved([ident])
 
     @dbus.service.method('org.spaces.Mock', in_signature='s')
     def Session(self, signal):
@@ -191,13 +279,17 @@ def battery():
 names = [
     dbus.service.BusName(n, bus) for n in
     ('org.gnome.DisplayManager', LOGIN, 'org.freedesktop.UPower', 'org.spaces.Mock')]
+names += [dbus.service.BusName(n, session) for n in (SD, CAL)]
+for name, state, sub in (('mock.service', 'active', 'running'), ('broken.service', 'failed', 'failed')):
+    unit_paths[name] = unit_path(name)
+    Object(unit_paths[name], {f'{SD}.Unit': {'Id': name, 'ActiveState': state, 'SubState': sub}}, session)
 DisplayManager('/org/gnome/DisplayManager/Manager', {'org.gnome.DisplayManager.Manager': {'Version': '46.0'}})
-session = dbus.ObjectPath('/org/freedesktop/login1/session/mock')
+login_session = dbus.ObjectPath('/org/freedesktop/login1/session/mock')
 LoginManager('/org/freedesktop/login1', {f'{LOGIN}.Manager': {'PreparingForSleep': False}})
 Object('/org/freedesktop/login1/user/self', {f'{LOGIN}.User': {
-    'Display': dbus.Struct(('mock', session), signature='so'),
-    'Sessions': dbus.Array([('mock', session)], signature='(so)')}})
-LoginSession(session, {f'{LOGIN}.Session': {
+    'Display': dbus.Struct(('mock', login_session), signature='so'),
+    'Sessions': dbus.Array([('mock', login_session)], signature='(so)')}})
+LoginSession(login_session, {f'{LOGIN}.Session': {
     'Active': True, 'Class': 'user', 'Id': 'mock', 'Remote': False, 'State': 'active', 'LockedHint': False}})
 UPower('/org/freedesktop/UPower', {'org.freedesktop.UPower': {
     'OnBattery': True, 'LidIsPresent': True, 'LidIsClosed': False, 'DaemonVersion': '1.90'}})

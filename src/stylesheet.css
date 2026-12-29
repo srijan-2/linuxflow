@@ -54,3 +54,25 @@
 .sp-tiling-caption { spacing: 8px; padding-top: 8px; }
 .sp-tiling-switcher { padding: 12px; }
 .sp-tiling-item { padding: 8px 8px 5px; }
+/* Widgets (layout only; colours come from the sp-* classes) */
+.sp-widget { padding: 12px; spacing: 4px; }
+.sp-widget-time { padding-bottom: 0; }
+.sp-widget-row { spacing: 12px; }
+.sp-widget-icon { icon-size: 32px; }
+.sp-widget-month { padding-top: 4px; }
+.sp-widget-day { padding: 0; }
+.sp-badge.sp-widget-today { padding: 0 1px; border-radius: 99px; font-size: 1em; }
+.sp-widget-meter { spacing: 2px; }
+.sp-widget-meters { spacing: 10px; }
+.sp-chip.sp-widget-track { height: 6px; padding: 0; border-radius: 3px; }
+.sp-widget-fill { height: 6px; border-radius: 3px; }
+.sp-widget-list { spacing: 4px; }
+.sp-widget-event { spacing: 8px; }
+.sp-widget-when { min-width: 4.5em; }
+.sp-surface-low.sp-widget-veil { border-radius: 0; border-width: 0; box-shadow: none; }
+.sp-widget-bar { padding: 12px 16px; spacing: 8px; }
+.sp-widget-handle { border-radius: 12px; }
+.sp-widget-tools { spacing: 4px; padding: 4px; }
+.sp-button.sp-widget-button { padding: 6px 12px; }
+.sp-widget-tools .sp-widget-button { padding: 6px; border-radius: 99px; }
+.sp-widget-tool-icon { icon-size: 14px; }

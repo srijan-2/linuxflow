@@ -10,6 +10,7 @@ import {Glass} from './glass.js';
 import {Monitors} from './monitors.js';
 import {Motion} from './motion.js';
 import {Tiling} from './tiling.js';
+import {Widgets} from './widgets.js';
 
 export const MODULES = {
     glass: Glass,
@@ -19,6 +20,7 @@ export const MODULES = {
     tiling: Tiling,
     command: Command,
     control: Control,
+    widgets: Widgets,
     depth: Depth,
     monitors: Monitors,
 };

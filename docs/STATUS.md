@@ -16,7 +16,7 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
 | Command (H), Dock (F), Control (I), Tiling (G), Monitors (B), Lock (D6-D10) | main | merged |
-| Widgets | `.claude/worktrees/widgets`, branch `module/widgets` | implementing |
+| Widgets (J) | next | merged, review pending |
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
 | Reviews: Tiling, Monitors, Lock | main | done, findings fixed |
 | Reviews: Widgets; performance; visual | | pending |
@@ -148,6 +148,17 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | I5 on-screen displays | verified | `control/osd.js` | nested, two monitors, with and without Glass | |
 | I6 notifications | verified | `control/notifications.js` | nested | a group opens without motion |
 | I7 audio devices | partial | `control/devices.js` | nested with stand-in menu items | never run against real sound devices |
+
+### J · Widgets
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| J1 clock, calendar, battery, media, system | integrated | `modules/widgets.js` `widgets/{clock,battery,media,system}.js` | nested with mocks | long lines are cut at large text; no blur behind a widget |
+| J2 weather (off) | partial | `widgets/weather.js` | nested with a fake client | GNOME's real weather service never asked |
+| J3 reminders | integrated | `widgets/reminders.js` | nested with a mock calendar service | another month open in GNOME's date menu may empty it for a while; a real calendar open |
+| J4 units and ports | integrated | `widgets/services.js` | nested with a mock systemd | looks only at the user's units and 127.0.0.1 |
+| J5 edit mode | integrated | `widgets/edit.js` | nested, mouse and keyboard, also at 1280x720 | |
+| J6 quiet | partial | `modules/widgets.js` | nested: no timer and no paint while nobody can see them | with desktop icons (ding) not tested: its window would probably take the clicks; scale 2 not tested |
 
 ### K · Profiles
 
