@@ -46,6 +46,9 @@ workspace, so new windows, the dock, "raise", drag and drop and moves to another
   `activate_with_focus` and `activate` call each other without end; if a workspace is being deleted, a window put back on it
   trips an assertion. Both end the Shell. (Read in the source, not tried.)
 - `WorkspaceGroup._syncStacking` throws when a window joins during a slide ("record is undefined"), stock GNOME too.
+- `InjectionManager` puts back what it found. When two modules override the same method of a class and the first one stops, the
+  second one's override goes too, and a dead one can come back later. Motion and this module both need `_prepareWorkspaceSwitch`:
+  switching Motion off made both monitors slide and logged errors. This one now hooks GNOME's one controller object instead.
 - GNOME 46 keeps the overview's view of a monitor that is unplugged while the overview is open and logs errors, with or without
   this module.
 
@@ -61,7 +64,7 @@ They read the real workspace. For a window on another monitor that is wrong exac
 workspace. `homeOf(window)`, `realOn(monitor, workspace)`, `shownOn(monitor)` and `switchTo(monitor, workspace, window)` are there
 for them.
 
-`docs/monitors-lead.patch` makes profiles, Flow's edge drag, Flow's fullscreen workspaces and `uninstall.sh` use them. Not done:
+`docs/monitors-lead.patch` (for the branch `integrate`) makes profiles, Flow's edge drag, Flow's fullscreen workspaces and `uninstall.sh` use them. Not done:
 Flow's app assignment picks a real workspace, so an app opened on a second monitor can land on the wrong one; it needs
 `realOn()` and `switchTo()` too.
 
@@ -72,6 +75,7 @@ Flow's app assignment picks a real workspace, so an app opened on a second monit
 | Turned off | Every window goes to the workspace it seemed to be on, then GNOME's option gets the value it had, including "never set" |
 | Screen lock | Windows stay. Which monitor shows what is kept in `state` (window ids and positions, no titles) and used again only by the same Shell process |
 | Shell crash or logout | Windows are ordinary windows on ordinary workspaces at any moment. The old value of the option is in `snapshot`, written before the option is changed |
+| Crash or failed start of the module | The module manager calls `Monitors.giveBack(context)` |
 | Uninstall without a Shell | `giveBack()` in `src/modules/monitors/setting.js` needs only Gio. `src/restore.js` has to call it: in the patch, with a test in `tests/install.test.sh` |
 
 If the option is `true` again when it is undone, the user turned it on meanwhile, and it is left alone.

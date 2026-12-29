@@ -16,7 +16,7 @@ index 5680c3a..f2510f1 100644
  
          this._settings.connectObject('changed::manage-workspaces', () => {
 diff --git a/src/modules/flow.js b/src/modules/flow.js
-index 506dc40..6301845 100644
+index ffd1f3e..6d2c7d0 100644
 --- a/src/modules/flow.js
 +++ b/src/modules/flow.js
 @@ -29,7 +29,7 @@ export class Flow {
@@ -134,24 +134,22 @@ index 6ca2151..fcd054d 100644
      _close(record, window) {
          this._records.splice(this._records.indexOf(record), 1);
 diff --git a/src/restore.js b/src/restore.js
-index d9bb516..1118134 100644
+index ec07b70..43dbaa6 100644
 --- a/src/restore.js
 +++ b/src/restore.js
-@@ -1,10 +1,11 @@
- // SPDX-License-Identifier: GPL-2.0-or-later
- // Usage: gjs -m restore.js <compiled-schema-dir>   (used by uninstall.sh; works without the Shell)
+@@ -3,6 +3,7 @@
  import Gio from 'gi://Gio';
-+import {giveBack} from './modules/monitors/setting.js';
+ import {giveBack as giveBackBanners} from './modules/control/quiet.js';
+ import {giveBack as giveBackDock} from './modules/dock/rivals.js';
++import {giveBack as giveBackMonitors} from './modules/monitors/setting.js';
  import {restore} from './ownership.js';
  
  const source = Gio.SettingsSchemaSource.new_from_directory(
-     ARGV[0], Gio.SettingsSchemaSource.get_default(), false);
--restore(new Gio.Settings({
--    settings_schema: source.lookup('org.gnome.shell.extensions.spaces', false),
--}));
-+const settings = id => new Gio.Settings({settings_schema: source.lookup(id, false)});
-+restore(settings('org.gnome.shell.extensions.spaces'));
-+giveBack(settings('org.gnome.shell.extensions.spaces.monitors'));
+@@ -14,3 +15,4 @@ restore(settings());
+ if (Gio.SettingsSchemaSource.get_default().lookup('org.gnome.shell', true))
+     giveBackDock(settings('.dock'));
+ giveBackBanners(settings('.control'));
++giveBackMonitors(settings('.monitors'));
 diff --git a/src/session.js b/src/session.js
 index 744df35..f889560 100644
 --- a/src/session.js
@@ -200,7 +198,7 @@ index 60d7030..2a76a5b 100644
  takeOver(new Gio.Settings({settings_schema: source.lookup('org.gnome.shell.extensions.spaces', false)}), 7);
 +monitors.takeOver(new Gio.Settings({settings_schema: source.lookup('org.gnome.shell.extensions.spaces.monitors', false)}));
 diff --git a/tests/install.test.sh b/tests/install.test.sh
-index 5ffb21e..0d6fab9 100755
+index e69f987..d21a207 100755
 --- a/tests/install.test.sh
 +++ b/tests/install.test.sh
 @@ -9,6 +9,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
@@ -211,16 +209,75 @@ index 5ffb21e..0d6fab9 100755
      gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
      "$ROOT/install.sh" >/dev/null
      for f in metadata.json extension.js ownership.js restore.js prefs.js model.js workspaces.js indicator.js shelf.js layout.js session.js report.js LICENSE stylesheet.css schemas/gschemas.compiled; do
-@@ -33,10 +34,12 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
+@@ -34,6 +35,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
      gjs -m "$ROOT/tests/enabled-state.js" "$ext"
      test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
      test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 7
 +    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = false
- 
-     "$ROOT/uninstall.sh" >/dev/null
-     test ! -e "$ext" && test ! -e "$lock" && echo "ok   extension removed"
+     # the other dock, switched off for ours
+     gsettings set org.gnome.shell disabled-extensions "[\"mine@x\", \"ubuntu-dock@ubuntu.com\"]"
+     gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces.dock switched-off "{\"ubuntu-dock@ubuntu.com\": false}"
+@@ -51,6 +53,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
+     test ! -e "$lock"
+     echo "ok   extension removed"
      test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = true
 +    test "$(gsettings get org.gnome.mutter workspaces-only-on-primary)" = true
      test "$(gsettings get org.gnome.desktop.wm.preferences num-workspaces)" = 4
-     echo "ok   settings restored without a running Shell"
-     "$ROOT/uninstall.sh" >/dev/null && echo "ok   uninstall twice"
+     gsettings get org.gnome.shell disabled-extensions | grep -q mine@x
+     if gsettings get org.gnome.shell disabled-extensions | grep ubuntu-dock; then echo "FAIL the other dock is still off"; exit 1; fi
+diff --git a/tests/modules/monitors-lead.js b/tests/modules/monitors-lead.js
+new file mode 100644
+index 0000000..57a631a
+--- /dev/null
++++ b/tests/modules/monitors-lead.js
+@@ -0,0 +1,50 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Monitors with profiles, edge drag and fullscreen workspaces: what they save and do is about what the user sees.
++// run: SIZE=1920x1080,1280x720
++// Monitors with profiles and Flow (needs the changes to session.js, extension.js and Flow)
++import * as Main from 'resource:///org/gnome/shell/ui/main.js';
++import {check, pointer, sleep, until} from '../harness/lib.js';
++import {active, at, find, go, wm} from './flow/client.js';
++import {furnish, monitor, now, over, picture, setup, still, titles} from './monitors/setup.js';
++export async function run() {
++    const {ext, module} = await setup('flow');
++    await until(() => module()?.on);
++    const client = await furnish();
++    const show = i => module().shownOn(i).index();
++    module().switchTo(1, at(1));
++    await sleep(500);
++    const {id} = ext._session.save(null, 'Two monitors');
++    const saved = Object.fromEntries(ext._session._store.load(id).windows.map(w => [w.title, w.workspace]));
++    check('a profile holds the workspaces the user sees', JSON.stringify(saved) === JSON.stringify({'0a': 0, '0b': 0, '0two': 1, '1a': 0, '1b': 0, '1two': 1}), JSON.stringify(saved));
++    const restore = async () => { ext._session.restore(id); await until(() => !ext._session.running, 40000); await sleep(800); };
++    const homes = () => ['0a', '0b', '0two', '1a', '1b', '1two'].map(t => `${t} ${module().homeOf(find(t)).index()} ${find(t).get_monitor()}`).join();
++    const before = homes();
++    await restore();
++    check('restoring it changes nothing', homes() === before && ext._session.entries.every(e => e.status === 'exact'), homes() + JSON.stringify(ext._session.entries));
++    find('1a').move_to_monitor(0);
++    find('1two').change_workspace(at(3));
++    await go(2);
++    await restore();
++    check('and puts things right from anywhere', homes() === before && ext._session.entries.every(e => e.status === 'exact'), homes() + JSON.stringify(ext._session.entries));
++    await go(0);
++    module().switchTo(1, at(0));
++    find('1a').activate(now());
++    await sleep(500);
++    const {x, y} = find('1a').get_frame_rect();
++    const {x: left, width} = monitor(1);
++    await still('dragging a window over the edge of the second monitor', 0, async () => {
++        await pointer.move(x + 200, y + 12);
++        await pointer.button(true);
++        await pointer.move(left + width - 1, y + 60, 15);
++        await until(() => show(1) === 1, 3000);
++        await pointer.move(left + width - 300, y + 90, 10);
++        await pointer.button(false);
++        await sleep(500);
++    });
++    check('it went to Two with the window', show(1) === 1 && active() === 0 && titles(1) === '1two 1a' && module().homeOf(find('1a')) === at(1), `${show(1)} ${active()} ${titles(1)}`);
++    ext.getSettings('org.gnome.shell.extensions.spaces.flow').set_boolean('fullscreen-workspaces', true);
++    client.tell('fullscreen', '1two');
++    await sleep(1500);
++    check('fullscreen on the second monitor makes no workspace', wm.n_workspaces === 4 && find('1two').is_fullscreen(), wm.n_workspaces);
++    client.quit();
++}
