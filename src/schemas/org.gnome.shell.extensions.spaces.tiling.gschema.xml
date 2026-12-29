@@ -22,9 +22,9 @@
       <default>false</default>
       <summary>Keep Tiling Assistant turned off so that Spaces does the tiling</summary>
     </key>
-    <key name="paused-extensions" type="as">
-      <default>[]</default>
-      <summary>Extensions Spaces turned off for that, to turn on again</summary>
+    <key name="paused-extensions" type="a{sb}">
+      <default>{}</default>
+      <summary>Extensions Spaces turned off for that, to turn on again, and whether they were in the list of enabled ones</summary>
     </key>
     <key name="edge-tiling-before" type="s">
       <default>''</default>

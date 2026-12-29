@@ -218,7 +218,7 @@ export async function run() {
     const raw = (key, text) => GLib.spawn_command_line_sync(`dconf write /org/gnome/shell/extensions/spaces/tiling/${key} "${text}"`);
     raw('gap', '999');
     raw('edge-tiling-before', "'rubbish'");
-    raw('paused-extensions', "['x', '../../etc']");
+    raw('paused-extensions', "{'x': true, '../../etc': false}");
     raw('tile-top', "['nonsense', '<Bad>']");
     await sleep(300);
     await on();

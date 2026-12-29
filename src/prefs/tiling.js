@@ -4,9 +4,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
+import {RIVALS} from '../modules/tiling/taken.js';
 import {shortcutRow} from './shortcut.js';
 
-const RIVALS = ['tiling-assistant@leleat-on-github', 'tiling-assistant@ubuntu.com'];
 const ACTIVE = 1; // ExtensionState
 
 // unset by default: the suggestions are free in GNOME and Ubuntu as installed

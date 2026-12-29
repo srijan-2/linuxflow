@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tiling's arithmetic, and who owns GNOME's edge tiling switch.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import System from 'system';
 import {
     adapt, dividers, edgeAt, fit, freeArea, moveEdge, overlaps, parse, sharing, sideOf, targetAt, TARGETS, toRect,
 } from '../src/modules/tiling/geometry.js';
-import {giveBack, takeEdgeTiling} from '../src/modules/tiling/edges.js';
+import {giveBack, pause, paused, takeEdgeTiling} from '../src/modules/tiling/taken.js';
 
 let failed = 0;
 const check = (name, ok, got = '') => {
@@ -136,6 +137,24 @@ takeEdgeTiling(own);
 check('turned on meanwhile: noted, and off again', !mutter.get_boolean('edge-tiling') && own.get_string('edge-tiling-before') === 'true');
 giveBack(own);
 check('and given back on', user() === true);
+
+// Tiling Assistant, once from extensions.gnome.org and once as Ubuntu runs it: without being in the list
+const [hub, ubuntu] = ['tiling-assistant@leleat-on-github', 'tiling-assistant@ubuntu.com'];
+const shell = new Gio.Settings({schema_id: 'org.gnome.shell'});
+const lists = () => `${shell.get_strv('enabled-extensions')} | ${shell.get_strv('disabled-extensions')}`;
+shell.set_strv('enabled-extensions', ['a', hub]);
+shell.set_strv('disabled-extensions', ['b']);
+pause(own, [hub, ubuntu]);
+check('both are paused, and noted', lists() === `a | b,${hub},${ubuntu}` && paused(own).length === 2, lists());
+giveBack(own); // after a crash or an uninstall: nothing but the note is left of us
+check('they come back as they were', lists() === `a,${hub} | b` && !paused(own).length, lists());
+pause(own, [ubuntu]);
+shell.set_strv('disabled-extensions', ['b']); // the user, somewhere else
+giveBack(own);
+check('one that is on again stays as it is', lists() === `a,${hub} | b`, lists());
+own.set_value('paused-extensions', new GLib.Variant('a{sb}', {b: true}));
+giveBack(own);
+check('only a tiler is ever turned on', lists() === `a,${hub} | b` && !paused(own).length, lists());
 
 if (failed)
     System.exit(1);

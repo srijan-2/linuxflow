@@ -6,10 +6,13 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
-export const RIVALS = ['tiling-assistant@leleat-on-github', 'tiling-assistant@ubuntu.com'];
+import {pause, paused, resume, RIVALS} from './taken.js';
+
 // It takes GNOME's edge tiling over between ACTIVATING and ACTIVE and gives it back between DEACTIVATING and INACTIVE.
 // Ours has to be given back before the one and taken after the other.
 const BUSY = [ExtensionState.ACTIVATING, ExtensionState.ACTIVE, ExtensionState.DEACTIVATING];
+
+let returning = 0; // the source that brings them back after Tiling is off
 
 export class Rival {
     // onChange(): .running has another value
@@ -19,32 +22,37 @@ export class Rival {
     }
 
     enable() {
+        if (returning) // on again before that happened
+            GLib.source_remove(returning);
+        returning = 0;
         this.running = this._look();
         Main.extensionManager.connectObject('extension-state-changed', (_, {uuid}) => {
             if (RIVALS.includes(uuid))
                 this._changed();
         }, this);
         this._settings.connectObject('changed::replace-tiling-assistant', () => this._sync(), this);
-        if (this._paused.some(uuid => Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE)) {
+        if (paused(this._settings).some(uuid => Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE)) {
             this._settings.reset('paused-extensions'); // turned on again somewhere else
             this._settings.reset('replace-tiling-assistant');
         }
         this._sync();
     }
 
-    // gone: Tiling was turned off by the user, not stopped by the lock screen
+    // gone: Tiling or Spaces was turned off by the user, not stopped by the lock screen
     disable(gone) {
         if (this._soon)
             GLib.source_remove(this._soon);
         this._soon = 0;
         Main.extensionManager.disconnectObject(this);
         this._settings.disconnectObject(this);
-        if (gone)
-            this._resume();
-    }
-
-    get _paused() {
-        return this._settings.get_strv('paused-extensions');
+        if (gone) {
+            // a moment later: GNOME may be in the middle of writing the same two lists, and would write its older copy over ours
+            returning ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                returning = 0;
+                resume(this._settings);
+                return GLib.SOURCE_REMOVE;
+            });
+        }
     }
 
     _isBusy(uuid) {
@@ -57,7 +65,7 @@ export class Rival {
 
     _changed() {
         // the user turned it on somewhere else, and meant it
-        if (this._paused.some(uuid => Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVATING)) {
+        if (paused(this._settings).some(uuid => Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVATING)) {
             this._settings.reset('paused-extensions');
             this._settings.reset('replace-tiling-assistant');
         }
@@ -70,24 +78,16 @@ export class Rival {
 
     _sync() {
         if (!this._settings.get_boolean('replace-tiling-assistant')) {
-            this._resume();
+            resume(this._settings);
             return;
         }
         // GNOME restarts the extensions that came after the one it turns off, this one too: not while it is starting
         this._soon ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._soon = 0;
             const active = RIVALS.filter(uuid => Main.extensionManager.lookup(uuid)?.state === ExtensionState.ACTIVE);
-            if (active.length && this._settings.get_boolean('replace-tiling-assistant')) {
-                this._settings.set_strv('paused-extensions', active); // first, so it is known after a crash too
-                active.forEach(uuid => Main.extensionManager.disableExtension(uuid));
-            }
+            if (active.length && this._settings.get_boolean('replace-tiling-assistant'))
+                pause(this._settings, active);
             return GLib.SOURCE_REMOVE;
         });
-    }
-
-    _resume() {
-        const paused = this._paused.filter(uuid => RIVALS.includes(uuid));
-        this._settings.reset('paused-extensions');
-        paused.forEach(uuid => Main.extensionManager.enableExtension(uuid));
     }
 }

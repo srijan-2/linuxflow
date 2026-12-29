@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tiling beside Tiling Assistant (G8): never two on one drag, whoever comes or goes first, and the switch to change that.
 // run: SIZE=1920x1080 EXTRA=tiling-assistant@ubuntu.com
+// its own preview complains when it is turned off in the middle of a drag:
+// expect: Gjs_extension_moveHandler_TilePreview
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -19,6 +21,7 @@ export async function run() {
     const app = await new Apps('Tiles').start();
     const [a, b] = [await app.open('A'), await app.open('B')];
     const ours = () => !!tiling()._drag || !!tiling()._edges || tiling()._keys.has('tile-top');
+    const noted = () => settings.get_value('paused-extensions').deepUnpack();
     const state = () => Main.extensionManager.lookup(other)?.state;
     const settle = async () => {
         await press(Clutter.KEY_Escape); // its popup
@@ -91,20 +94,28 @@ export async function run() {
     settings.set_boolean('replace-tiling-assistant', true);
     check('asked to: it is turned off', await until(() => state() === 2, 3000), state());
     await until(ours, 2000);
-    check('and we tile', ours() && settings.get_strv('paused-extensions').join() === other);
+    check('and we tile', ours() && other in noted());
     ext.disable(); // lock
     check('a locked screen does not bring it back', state() === 2);
     await ext.enable();
     await sleep(500);
     check('nor unlocking', state() === 2 && ours());
     settings.set_boolean('replace-tiling-assistant', false);
-    check('switched back: it returns', await until(() => state() === 1, 3000) && !ours() && !settings.get_strv('paused-extensions').length, state());
+    check('switched back: it returns', await until(() => state() === 1, 3000) && !ours() && !Object.keys(noted()).length, state());
     settings.set_boolean('replace-tiling-assistant', true);
     await until(() => state() === 2 && ours(), 3000);
     ext._settings.set_boolean('module-tiling', false);
     check('Tiling turned off: it returns too', await until(() => state() === 1, 3000), state());
     ext._settings.set_boolean('module-tiling', true);
     check('and goes again with Tiling', await until(() => state() === 2 && ours(), 3000), state());
+    await toggle(SPACES, false);
+    check('Spaces turned off: it returns', await until(() => state() === 1, 3000), state());
+    await toggle(SPACES);
+    check('and goes again with Spaces', await until(() => state() === 2 && ours(), 3000), state());
+    ext._settings.set_boolean('module-tiling', false);
+    ext._settings.set_boolean('module-tiling', true);
+    await sleep(500);
+    check('off and on at once changes nothing', state() === 2 && ours() && settings.get_boolean('replace-tiling-assistant'), state());
     await toggle(other); // by hand, somewhere else
     await sleep(500);
     check('turned on by hand: that counts', state() === 1 && !ours() && !settings.get_boolean('replace-tiling-assistant'), state());

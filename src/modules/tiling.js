@@ -8,17 +8,21 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Toast} from './flow/toast.js';
 import {Chooser} from './tiling/chooser.js';
 import {DragTargets} from './tiling/drag.js';
-import {giveBack, takeEdgeTiling} from './tiling/edges.js';
 import {TARGETS} from './tiling/geometry.js';
 import {titleOf} from './tiling/preview.js';
 import {SharedEdges} from './tiling/resize.js';
 import {Rival} from './tiling/rival.js';
 import {Switcher} from './tiling/switcher.js';
+import {giveBack, giveEdgeTiling, takeEdgeTiling} from './tiling/taken.js';
 import {Tiles} from './tiling/tiles.js';
 
 const {NORMAL, POPUP} = Shell.ActionMode;
 
 export class Tiling {
+    static giveBack(context) {
+        giveBack(context.settings('tiling'));
+    }
+
     constructor(context) {
         this._context = context;
         this._keys = new Set();
@@ -50,7 +54,9 @@ export class Tiling {
     }
 
     disable() {
-        const gone = !this._context.extension.getSettings().get_boolean('module-tiling');
+        // the user turned this, or Spaces, off; the screen lock is neither
+        const {extension} = this._context;
+        const gone = !extension.getSettings().get_boolean('module-tiling') || !Main.extensionManager.lookup(extension.uuid)?.enabled;
         this._context.session.removePart('tiling');
         this._settings?.disconnectObject(this);
         [...this._keys].forEach(name => this._unbind(name));
@@ -125,7 +131,7 @@ export class Tiling {
         this._drag?.disable();
         this._drag = null;
         if (this._settings)
-            giveBack(this._settings);
+            giveEdgeTiling(this._settings);
     }
 
     // --- shortcuts
