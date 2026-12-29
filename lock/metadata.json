@@ -5,5 +5,5 @@
   "shell-version": ["46"],
   "session-modes": ["unlock-dialog"],
   "settings-schema": "org.gnome.shell.extensions.spaces-lock",
-  "version-name": "0.1.0"
+  "version-name": "0.2.0"
 }
