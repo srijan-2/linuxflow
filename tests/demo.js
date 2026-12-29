@@ -40,6 +40,9 @@ async function open(id, [x, y, width, height] = []) {
 }
 
 export async function run() {
+    // the bus starts GNOME's apps, and in a real session it has been told the display
+    Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'UpdateActivationEnvironment',
+        new GLib.Variant('(a{ss})', [{WAYLAND_DISPLAY: 'spikes-0', GDK_BACKEND: 'wayland'}]), null, 0, -1, null);
     for (const name of ['Documents', 'Music', 'Pictures', 'Projects', 'Videos'])
         GLib.mkdir_with_parents(`${HOME}/${name}`, 0o700);
     GLib.file_set_contents(`${HOME}/Documents/Trip.txt`, NOTES);
@@ -63,7 +66,6 @@ export async function run() {
     await shot('demo-desktop');
 
     const files = await open('org.gnome.Nautilus.desktop', [300, 160, 900, 600]);
-    system.lookup_app('org.gnome.TextEditor.desktop').launch_uris?.([`file://${HOME}/Documents/Trip.txt`], 0, -1);
     Gio.DesktopAppInfo.new('org.gnome.TextEditor.desktop')
         .launch_uris([`file://${HOME}/Documents/Trip.txt`], global.create_app_launch_context(0, -1));
     await until(() => windowOf('org.gnome.TextEditor.desktop')?.get_frame_rect().width, 15000);

@@ -42,7 +42,8 @@ export async function run({openWindow, windows}) {
 
         st.slow_down_factor = 60;
         await press(Clutter.KEY_Super_L, Clutter.KEY_h);
-        check(`${look}: Super+H minimises with the ribbon`, await until(() => Main.wm._minimizing.has(actor), 3000));
+        check(`${look}: Super+H minimises with the ribbon`, await until(() => Main.wm._minimizing.has(actor), 3000),
+            `focus ${global.display.focus_window?.title}, minimised ${a.minimized}, animations ${st.enable_animations}`);
         await sleep(700);
         await shot(`motion-look-minimise-${look}`);
         st.slow_down_factor = 1;
