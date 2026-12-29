@@ -15,9 +15,8 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Profiles (K) | main | merged |
 | Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
-| Command (H), Dock (F), Control (I), Tiling (G), Monitors (B) | main | merged |
+| Command (H), Dock (F), Control (I), Tiling (G), Monitors (B), Lock (D6-D10) | main | merged |
 | Widgets | `.claude/worktrees/widgets`, branch `module/widgets` | implementing |
-| Lock (D6-D10) | `.claude/worktrees/lock`, branch `module/lock` | implementing |
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
 | Reviews: Tiling, Monitors, Widgets, Lock; performance; visual | | pending |
 | Installer for two extensions, README, package | | pending |
@@ -81,8 +80,11 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | D3 slow camera (off) | verified | same | nested; stops when covered, on battery, in the overview | video left out, see DEPTH.md |
 | D4 light of the day (off) | verified | `depth/maths.js` `prepare.js` | nested with simulated clock and resume | real suspend open |
 | D5 wallpaper per workspace | verified | `modules/depth.js` | nested, one and two monitors; GNOME's setting unchanged | Glass's accent follows GNOME's wallpaper |
-| D6-D9 lock screen | pending | `lock/` | | |
-| D10 lock security | partial | `lock/extension.js` | nested `tests/lock.js`: runs only while locked, GNOME's prompt and focus | everything with content still to come; real lock open |
+| D6 lock: clock in the picture | verified | `lock/{face,picture,readable}.js` | nested `lock-look.js`; digits at least 3.2 : 1 and small text 4.5 : 1 over 20 pictures | behind the foreground only with the Depth module and its model |
+| D7 lock: styles | verified | `lock/clock.js` `prefs/lock.js` | nested, four styles, large text, high contrast | no preview in the preferences |
+| D8 lock: media | verified | `lock/media.js` | nested with fake players | a real player open |
+| D9 lock: continuity | verified | `lock/picture.js` | nested, filmed | unlocking without the prompt shows GNOME's blurred clock for a moment |
+| D10 lock security | verified | `lock/{extension,guard}.js` | nested: prompt and whole screen without a differing pixel, 120 locks in a row, errors at start, in callbacks and in `disable()` each leave GNOME's lock screen, damaged picture files a plain clock, wrong and right password against a stand-in for GDM | real password, fingerprint, suspend open |
 
 ### E · Glass
 

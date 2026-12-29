@@ -5,6 +5,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {PAGES} from './prefs/index.js';
+import {lockGroup} from './prefs/lock.js';
 import {profilesPage} from './prefs/profiles.js';
 import {shortcutRow} from './prefs/shortcut.js';
 
@@ -54,6 +55,11 @@ export default class SpacesPreferences extends ExtensionPreferences {
             description: 'Each works on its own and can be turned off at any time',
         });
         page.add(group);
+        const push = (title, content) => {
+            const view = new Adw.ToolbarView({content});
+            view.add_top_bar(new Adw.HeaderBar());
+            window.push_subpage(new Adw.NavigationPage({title, child: view}));
+        };
         for (const [name, {title, subtitle, fill}] of Object.entries(PAGES)) {
             const row = new Adw.SwitchRow({title, subtitle});
             settings.bind(`module-${name}`, row, 'active', Gio.SettingsBindFlags.DEFAULT);
@@ -67,11 +73,10 @@ export default class SpacesPreferences extends ExtensionPreferences {
             open.connect('clicked', () => {
                 const own = new Adw.PreferencesPage();
                 fill(own, this.getSettings(`org.gnome.shell.extensions.spaces.${name}`), window, settings);
-                const view = new Adw.ToolbarView({content: own});
-                view.add_top_bar(new Adw.HeaderBar());
-                window.push_subpage(new Adw.NavigationPage({title, child: view}));
+                push(title, own);
             });
             row.add_suffix(open);
         }
+        page.add(lockGroup(this.dir.get_parent(), push));
     }
 }

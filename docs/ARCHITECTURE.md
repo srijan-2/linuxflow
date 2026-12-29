@@ -65,7 +65,9 @@ export class Dock {
 drawn by `spaces-lock@antimatter-labs`, which GNOME runs in `unlock-dialog` mode only. The separation is enforced by
 GNOME rather than by our own checks: no launcher, search, clipboard or window preview can be reached from a locked
 screen because that code is not enabled. It gets copies of the few files it shares (`package.sh`: `ui/tokens.js`,
-`ui/motion.js`), since the main extension is off then. See [SECURITY.md](SECURITY.md).
+`ui/motion.js`, `modules/depth/backdrop.js` and `paths.js`, `prefs/lock.js`), since the main extension is off then.
+Every callback runs through `lock/guard.js`: the first error, anywhere, takes all of ours away and GNOME's lock screen is
+left. See [SECURITY.md](SECURITY.md).
 
 ## Shared services
 
@@ -114,7 +116,9 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/tiling/glide.js` | reads `actor.__animationInfo` | leaves GNOME's and Motion's animations alone |
 | `modules/monitors.js` | `wm.handleWorkspaceScroll`, `wm._showWorkspaceSwitcher`, `wm.setCustomKeybindingHandler` | shortcuts and scrolling for the monitor under the pointer |
 | `modules/monitors/view.js` | `wm._workspaceAnimation`: own `_prepareWorkspaceSwitch` on the object, `_switchData`, `_swipeTracker`; `wm._switchWorkspaceDone`; `MonitorGroup`; `SecondaryMonitorDisplay` and `Workspace._isMyWindow` in the overview | GNOME slides and swipes all monitors at once. On the object, because Motion overrides the class |
+| `lock/{extension,face,picture}.js` | `Main.screenShield._dialog`: `_adjustment`, `_backgroundGroup`, `_clock` (hidden by clipping, `_hint` read), `_stack`, `_notificationsBox`; the dialog's parent's `translation_y`; `Meta.MonitorManager` `power-save-mode-changed` | GNOME has no API for the lock screen. A missing one leaves GNOME's own |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
 
 Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a
-test. A shader does the same job.
+test. A shader does the same job. For the same reason, no JS object for every pixel of a picture: on the lock screen that much garbage
+hung the Shell after 11 to 27 locks.

@@ -52,6 +52,21 @@ if wanted "auto restore over repeated logins"; then
 fi
 if wanted preferences; then shell "$root/tests/shell-prefs.js"; fi
 if wanted "lock screen"; then shell "$root/tests/lock.js"; fi
+if wanted "lock screen: relocking"; then shell "$root/tests/lock-relock.js" 'Object (Gio\.DBusProxy|\.Gjs_ui_unlockDialog_UnlockDialog) '; fi
+if wanted "lock screen: failures"; then
+    KILL=600 shell "$root/tests/lock-failures.js" 'Spaces Lock: (left|could not)'
+    shell "$root/tests/lock-broken.js" 'face\.js'
+fi
+if wanted "lock screen: look"; then
+    for size in 1920x1080 1280x720; do SIZE=$size KILL=600 shell "$root/tests/lock-look.js"; done
+fi
+if wanted "lock screen: monitors"; then SIZE=1920x1080,1280x720 shell "$root/tests/lock-monitors.js"; fi
+if wanted "lock screen: another clock"; then
+    export EXTRA=CustomizeClockOnLockScreen@pratap.fastmail.fm
+    shell "$root/tests/lock-coexist.js"
+    SIZE=1280x960 shell "$root/tests/lock-prefs.js"
+    unset EXTRA
+fi
 dock=ubuntu-dock@ubuntu.com,tiling-assistant@ubuntu.com
 for setup in "1920x1080:" "1280x720:" "1920x1080:$dock"; do
     for test in shelf drag input; do

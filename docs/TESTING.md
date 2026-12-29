@@ -36,6 +36,9 @@ Module tests live in `tests/modules/<name>.js`, export `run()`, and use `tests/h
 | `frameTimes(run)` | time per frame |
 | `mock(path, iface, prop, value)` · `mockCalls()` | change a system service · see what was called on it |
 
+`// run:` at the top of a module test says with which options it runs, one line for each run. `KEEP=1` there gives all runs
+of that file one home, like one login after the other; `GLASS=1` is for tests that can also run with Glass on.
+
 The run fails on any `FAIL`, `JS ERROR`, warning that mentions Spaces, or use of a disposed actor.
 
 ## Frame times
@@ -53,6 +56,10 @@ smoothness needs eyes on the real screen.
   in `src/prefs/index.js`.
 - `tests/depth.test.js` tries the real model only with `SPACES_DEPTH_PYTHON` and `SPACES_DEPTH_MODEL` set; else that part is skipped.
 - `Mtk.Region.get_rectangle()` crashes GJS 1.80.
+- Activating a window gives it the focus only 0.2 to 0.7 s later, also without Spaces. Wait for `focus_window` before a key.
+- Every lock leaves one "Login Options" menu in `Main.uiGroup`. That is GNOME's own; do not look for it in ours.
+- A nested Shell takes 11 of the 128 inotify instances a user has. `run.sh` blocks Evolution, online accounts and volume
+  monitors, which would take as many again.
 - The headless clock runs through animations too fast for `film()`'s defaults when they are short: use `{slow: 60, ms: 100}`.
 
 ## Every module test covers

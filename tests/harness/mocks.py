@@ -7,6 +7,7 @@ Tests change them through org.spaces.Mock on /mock: Set(interface, property, val
 import os
 
 import dbus
+import dbus.server
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
@@ -98,6 +99,72 @@ class UPower(Object):
         return dbus.ObjectPath('/org/freedesktop/UPower/devices/DisplayDevice')
 
 
+VERIFIER = 'org.gnome.DisplayManager.UserVerifier'
+channels = []
+
+
+class Verifier(dbus.service.Object):
+    """GDM's side of one unlock prompt, on a connection of its own. The password is "right"."""
+
+    @dbus.service.method(VERIFIER, in_signature='as')
+    def EnableExtensions(self, extensions):
+        pass
+
+    @dbus.service.method(VERIFIER, in_signature='ss')
+    def BeginVerificationForUser(self, service, user):
+        self.ConversationStarted(service)
+        self.SecretInfoQuery(service, 'Password:')
+
+    @dbus.service.method(VERIFIER, in_signature='ss')
+    def AnswerQuery(self, service, answer):
+        calls.append(f'AnswerQuery {answer}')
+        if answer == 'right':
+            self.VerificationComplete(service)
+            objects['/org/freedesktop/login1/session/mock'].Unlock()
+        else:
+            self.Problem(service, 'Sorry, that didn’t work. Please try again.')
+            self.VerificationFailed(service)
+            self.ConversationStopped(service)
+
+    @dbus.service.method(VERIFIER)
+    def Cancel(self):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='s')
+    def ConversationStarted(self, service):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='s')
+    def ConversationStopped(self, service):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='ss')
+    def SecretInfoQuery(self, service, query):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='ss')
+    def Problem(self, service, problem):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='s')
+    def VerificationFailed(self, service):
+        pass
+
+    @dbus.service.signal(VERIFIER, signature='s')
+    def VerificationComplete(self, service):
+        pass
+
+
+class DisplayManager(Object):
+    @dbus.service.method('org.gnome.DisplayManager.Manager', in_signature='s', out_signature='s')
+    def OpenReauthenticationChannel(self, user):
+        channel = dbus.server.Server(f"unix:tmpdir={os.environ['XDG_RUNTIME_DIR']}")
+        channel.on_connection_added.append(lambda connection: channels.append(
+            Verifier(connection, '/org/gnome/DisplayManager/Session')))
+        channels.append(channel)
+        return channel.address
+
+
 class Control(dbus.service.Object):
     @dbus.service.method('org.spaces.Mock', in_signature='sssv')
     def Set(self, path, interface, name, value):
@@ -124,7 +191,7 @@ def battery():
 names = [
     dbus.service.BusName(n, bus) for n in
     ('org.gnome.DisplayManager', LOGIN, 'org.freedesktop.UPower', 'org.spaces.Mock')]
-Object('/org/gnome/DisplayManager/Manager', {'org.gnome.DisplayManager.Manager': {'Version': '46.0'}})
+DisplayManager('/org/gnome/DisplayManager/Manager', {'org.gnome.DisplayManager.Manager': {'Version': '46.0'}})
 session = dbus.ObjectPath('/org/freedesktop/login1/session/mock')
 LoginManager('/org/freedesktop/login1', {f'{LOGIN}.Manager': {'PreparingForSleep': False}})
 Object('/org/freedesktop/login1/user/self', {f'{LOGIN}.User': {

@@ -16,7 +16,7 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
       test -f "$ext/$f" || { echo "FAIL missing $f"; exit 1; }
     done
     lock=$XDG_DATA_HOME/gnome-shell/extensions/spaces-lock@antimatter-labs
-    for f in metadata.json extension.js ui/tokens.js ui/motion.js LICENSE schemas/gschemas.compiled; do
+    for f in metadata.json extension.js face.js guard.js media.js prefs.js prefs/lock.js ui/tokens.js ui/motion.js LICENSE schemas/gschemas.compiled; do
       test -f "$lock/$f" || { echo "FAIL missing lock $f"; exit 1; }
     done
     # every import of a file of ours must be in the package
