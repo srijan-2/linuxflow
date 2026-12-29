@@ -81,7 +81,7 @@ export async function lock({wake = true} = {}) {
 
 export async function unlock() {
     Main.screenShield.deactivate(false); // what a right password leads to
-    await until(() => !Main.screenShield.locked && !dialog() && Main.sessionMode.currentMode === 'user');
+    await until(() => !Main.screenShield.locked && !dialog() && !Main.sessionMode.isLocked);
     await sleep(100);
 }
 

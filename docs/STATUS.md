@@ -18,8 +18,9 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Command (H), Dock (F), Control (I), Tiling (G), Monitors (B), Lock (D6-D10) | main | merged |
 | Widgets | `.claude/worktrees/widgets`, branch `module/widgets` | implementing |
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
-| Reviews: Tiling, Monitors, Widgets, Lock; performance; visual | | pending |
-| Installer for two extensions, README, package | | pending |
+| Reviews: Tiling, Monitors, Lock | main | done, findings fixed |
+| Reviews: Widgets; performance; visual | | pending |
+| Installer for two extensions, README, package | main | done; pictures pending |
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
 merge: `tests/run-all.sh together`, `core`, and the module's own test. The whole suite before a release.
@@ -41,7 +42,7 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | A14 workspace search | verified | `modules/flow/search.js` | nested | a same-named app ranks first; "workspace mail" is direct |
 | A15 app assignments | verified | `modules/flow/assign.js` | nested `flow-assign.js` | |
 | A16 pinned windows | verified | `modules/flow.js` `shelf.js` | nested `flow-switch.js` | |
-| A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile | needs "Keep empty workspaces"; lock only simulated |
+| A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile; with Monitors on in `monitors-others.js` | needs "Keep empty workspaces"; lock only simulated |
 | A18 recent-use order (off) | verified | `modules/flow/recent.js` | nested | |
 
 ### B · Monitors (experimental, off)
@@ -56,7 +57,7 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | B3 moving windows across | experimental | same | nested | a window over two monitors goes with the larger part |
 | B4 identity and reconnect | experimental | `monitors/plan.js` | nested, through Mutter's display configuration | a real cable open |
 | B5 one monitor | experimental | `monitors.js` | nested | |
-| B6 off | experimental | `monitors/setting.js` | nested: switched off, lock, crash; uninstall without a Shell | |
+| B6 off | experimental | `monitors/setting.js` | nested: switched off, lock, start after a crash (called directly); uninstall without a Shell | |
 
 ### C · Motion
 
@@ -82,9 +83,9 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | D5 wallpaper per workspace | verified | `modules/depth.js` | nested, one and two monitors; GNOME's setting unchanged | Glass's accent follows GNOME's wallpaper |
 | D6 lock: clock in the picture | verified | `lock/{face,picture,readable}.js` | nested `lock-look.js`; digits at least 3.2 : 1 and small text 4.5 : 1 over 20 pictures | behind the foreground only with the Depth module and its model |
 | D7 lock: styles | verified | `lock/clock.js` `prefs/lock.js` | nested, four styles, large text, high contrast | no preview in the preferences |
-| D8 lock: media | verified | `lock/media.js` | nested with fake players | a real player open |
+| D8 lock: media | verified | `lock/media.js` | nested with fake players, also 200 new titles a second and 300 players | paused players are shown too; a real player open |
 | D9 lock: continuity | verified | `lock/picture.js` | nested, filmed | unlocking without the prompt shows GNOME's blurred clock for a moment |
-| D10 lock security | verified | `lock/{extension,guard}.js` | nested: prompt and whole screen without a differing pixel, 120 locks in a row, errors at start, in callbacks and in `disable()` each leave GNOME's lock screen, damaged picture files a plain clock, wrong and right password against a stand-in for GDM | real password, fingerprint, suspend open |
+| D10 lock security | verified | `lock/{extension,guard}.js` | reviewed, see SECURITY.md; nested: prompt and whole screen without a differing pixel, 30 locks in a row, errors at start, in callbacks and in `disable()` each leave GNOME's lock screen, damaged picture files a plain clock, wrong and right password against a stand-in for GDM | real password, fingerprint, suspend open |
 
 ### E · Glass
 
@@ -115,11 +116,11 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
-| G1 targets | verified | `modules/tiling.js` `tiling/drag.js` | nested, virtual mouse, two monitors, beside Flow's edge drag | touch, scale 2 and right-to-left untested |
+| G1 targets | verified | `modules/tiling.js` `tiling/drag.js` | nested, virtual mouse, two monitors, beside Flow's edge drag; a monitor unplugged with a window in the hand | touch, scale 2 and right-to-left untested |
 | G2 shortcuts, restore | verified | `tiling.js` `tiling/tiles.js` | nested; left, right and restore on GNOME's keys | the others ship unset, the page suggests keys; no thirds |
 | G3 side by side | verified | `tiling/chooser.js` | nested, keyboard and mouse | |
 | G4 shared divider | verified | `tiling/resize.js` `tiling/geometry.js` | nested, 20 drags without drift; three windows 5.7 / 18.7 ms a frame, other tests running | Mutter does not tell minimum sizes: a stubborn window makes its neighbour give way 0.4 s later |
-| G5 groups | verified | `tiling/tiles.js` | nested | |
+| G5 groups | verified | `tiling/tiles.js` | nested, also over unplugging, locking, pinning and fullscreen (`tiling-unplug.js`) | |
 | G6 arrangements last | verified | `tiling/tiles.js` through `session.addPart` | nested, saved at 1920x1080, restored at 1280x720 | |
 | G7 switcher for here | verified | `tiling/switcher.js` | nested | ships without a shortcut |
 | G8 with Tiling Assistant | verified | `tiling/{rival,taken}.js` | nested with Ubuntu's, and a real click in the preferences | the one from extensions.gnome.org in unit tests only |

@@ -12,6 +12,7 @@ Must hold after every change:
 
 - In locked state the main extension is off, and `spaces-lock` is the only Spaces code running.
 - The prompt is GNOME's: same actors, same position, keyboard focus in the password field, first typed letter not lost.
+- Programs of the user that flood the session bus do not stop the prompt (`tests/lock-hostile.js`).
 - An exception thrown in any method of `spaces-lock` leaves a complete GNOME lock screen.
 - Nothing shows window contents, titles, clipboard or notification text. The media title obeys its switch.
 - Suspend, monitor change and lock again while the animation runs.

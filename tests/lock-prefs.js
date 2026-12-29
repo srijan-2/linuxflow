@@ -29,7 +29,9 @@ export async function run({windows}) {
     await pointer.click(x + 483, y + 23); // Modules
     await sleep(1500);
     check('off at first', !listed());
-    const toggle = [x + 559, y + 339];
+    const {MODULES} = await import(ext.dir.get_child('modules/index.js').get_uri());
+    const row = y + 174 + 55 * Object.keys(MODULES).length; // below the list of modules
+    const toggle = [x + 559, row];
     await pointer.click(...toggle);
     check('the switch turns it on', await until(listed, 3000));
     await sleep(800);
@@ -43,7 +45,7 @@ export async function run({windows}) {
     await pointer.click(...toggle);
     check('and turns it off', await until(() => !listed(), 3000));
     await sleep(500);
-    await pointer.click(x + 606, y + 339);
+    await pointer.click(x + 606, row);
     await sleep(1500);
     await shot('lock-prefs-page');
     windows().forEach(w => w.delete(global.get_current_time()));

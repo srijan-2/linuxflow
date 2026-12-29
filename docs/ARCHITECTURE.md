@@ -121,4 +121,5 @@ left. See [SECURITY.md](SECURITY.md).
 
 Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a
 test. A shader does the same job. For the same reason, no JS object for every pixel of a picture: on the lock screen that much garbage
-hung the Shell after 11 to 27 locks.
+hung the Shell after 11 to 27 locks. The same goes for anything rebuilt many times a second, whatever it is made of: what
+other programs can trigger needs a pause between two rebuilds (`_onMedia()` in `lock/face.js`).

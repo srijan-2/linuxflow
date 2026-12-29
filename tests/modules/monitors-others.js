@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Monitors with profiles, Flow and Tiling: what they save and do is about what the user sees.
 // run: SIZE=1920x1080,1280x720
+// expect: monitors could not start
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {check, pointer, sleep, until} from '../harness/lib.js';
