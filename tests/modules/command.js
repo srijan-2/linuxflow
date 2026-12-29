@@ -762,7 +762,7 @@ async function lifecycle() {
     }
     times.sort((a, b) => a - b);
     log(`MEASURE per keystroke (query and rows): median ${times[6].toFixed(1)} ms, max ${times[11].toFixed(1)} ms, ${Gio.AppInfo.get_all().length} apps installed`);
-    check('a keystroke is cheap', times[6] < 30, times.join());
+    check('a keystroke is not held up (the budget is in perf.js, which runs alone)', times[6] < 100, times.join());
     const frames = await frameTimes(async () => {
         for (const c of 'abcdef')
             await type(c);

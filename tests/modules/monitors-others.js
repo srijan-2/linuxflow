@@ -66,7 +66,7 @@ export async function run() {
     ext._settings.set_boolean('module-tiling', true);
     await until(() => ext._modules.get('tiling'));
     const tiles = ext._modules.get('tiling')._tiles;
-    module().switchTo(1, at(0));
+    module().switchTo(1, at(1));
     await sleep(500);
     const pair = visible(1);
     tiles.tile(pair[0], [0, 0, 0.5, 1]);

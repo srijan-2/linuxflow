@@ -81,6 +81,23 @@ export async function run({openWindow, windows}) {
     report('all modules: extra idle CPU', all.ms - base.ms, 'ms per s', 15);
     await moves('all modules');
 
+    // the command palette: what one letter costs, matching and rows
+    await on('command');
+    const palette = ext._modules.get('command')._palette;
+    palette.open();
+    await sleep(500);
+    const letters = [];
+    for (const text of ['z', 'ze', 'q', 'qu', 'wi', 'win', 'set', 'sett', 'a', 'ap', 'e', 'en']) {
+        const start = GLib.get_monotonic_time();
+        palette._entry.text = text;
+        letters.push((GLib.get_monotonic_time() - start) / 1000);
+        await sleep(100);
+    }
+    palette.close();
+    letters.sort((a, b) => a - b);
+    report('command: one letter, median', letters[6], 'ms', 16);
+    log(`note: command: slowest letter ${letters.at(-1).toFixed(1)} ms`);
+
     // the first cycles fill caches; growth after that is a leak
     const cycle = async n => {
         for (let i = 0; i < n; i++) {
