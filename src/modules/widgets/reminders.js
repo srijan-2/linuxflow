@@ -15,8 +15,8 @@ import {plain, upcoming} from './logic.js';
 export const source = {make: () => new DBusEventSource()};
 
 export class Reminders extends Card {
-    constructor(size, theme) {
-        super('reminders', size, theme);
+    constructor(size) {
+        super('reminders', size);
         this._title = new St.Label({text: 'Today', style_class: 'sp-title', x_align: Clutter.ActorAlign.START});
         this._list = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'sp-widget-list'});
         this.actor.add_child(this._title);

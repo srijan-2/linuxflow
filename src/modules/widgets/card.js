@@ -36,8 +36,11 @@ export const PADDING = 12; // logical px, inside a widget: .sp-widget in stylesh
 export const scale = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
 export class Card {
-    // theme: for the blur behind. Subclasses fill this.actor and implement start() and stop().
-    constructor(kind, size, theme) {
+    // Subclasses fill this.actor and implement start() and stop().
+    // shortcut: no blur behind a widget. The cards live inside the window group, which the backdrop clones, and a clone of
+    // what contains it crashed the Shell; so the solid surface is used, which is readable over any wallpaper. Do better
+    // by blurring only a clone of the wallpaper.
+    constructor(kind, size) {
         this.kind = kind;
         this.size = size;
         this.seen = false;
@@ -45,11 +48,10 @@ export class Card {
         this.scale = scale();
         this.inner = [w * CELL - GAP - 2 * PADDING - 2, h * CELL - GAP - 2 * PADDING - 2].map(v => v * this.scale);
         this.actor = new St.BoxLayout({
-            style_class: `sp-surface sp-widget sp-widget-${kind}`, vertical: true, visible: false,
+            style_class: `sp-surface-low sp-widget sp-widget-${kind}`, vertical: true, visible: false,
             accessible_name: KINDS[kind].title,
         });
         this.actor.set_size((w * CELL - GAP) * this.scale, (h * CELL - GAP) * this.scale);
-        this._backdrop = theme?.backdrop(this.actor);
     }
 
     get compact() {
@@ -74,7 +76,6 @@ export class Card {
     destroy() {
         this.seen = false;
         this.stop();
-        this._backdrop?.destroy();
         this.actor.destroy();
     }
 }

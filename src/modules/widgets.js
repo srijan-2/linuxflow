@@ -36,14 +36,14 @@ const FADED = 90; // opacity of the widgets while windows are open, when the use
 const IGNORED = [Meta.WindowType.DESKTOP, Meta.WindowType.DOCK];
 
 const MAKERS = {
-    clock: (size, theme) => new Clock(size, theme),
-    calendar: (size, theme) => new Calendar(size, theme),
-    battery: (size, theme) => new Battery(size, theme),
-    media: (size, theme) => new Media(size, theme),
-    system: (size, theme) => new System(size, theme),
-    weather: (size, theme) => new Weather(size, theme),
-    reminders: (size, theme) => new Reminders(size, theme),
-    services: (size, theme, settings) => new Services(size, theme, {
+    clock: (size) => new Clock(size),
+    calendar: (size) => new Calendar(size),
+    battery: (size) => new Battery(size),
+    media: (size) => new Media(size),
+    system: (size) => new System(size),
+    weather: (size) => new Weather(size),
+    reminders: (size) => new Reminders(size),
+    services: (size, settings) => new Services(size, {
         units: units(settings.get_strv('units')), ports: ports(settings.get_value('ports').deepUnpack()),
     }),
 };
@@ -161,7 +161,7 @@ export class Widgets {
             if (this.cards.has(kind))
                 continue;
             try {
-                const card = MAKERS[kind](size, this.theme, this._settings);
+                const card = MAKERS[kind](size, this._settings);
                 card.key = key;
                 card.placed = false;
                 this.root.add_child(card.actor);

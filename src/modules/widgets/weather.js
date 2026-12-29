@@ -15,8 +15,8 @@ import {plain} from './logic.js';
 export const source = {client: null, make: () => new WeatherClient()};
 
 export class Weather extends Card {
-    constructor(size, theme) {
-        super('weather', size, theme);
+    constructor(size) {
+        super('weather', size);
         this._icon = new St.Icon({icon_name: 'weather-clear-symbolic', style_class: 'sp-text sp-widget-icon'});
         this._temp = new St.Label({style_class: 'sp-title'});
         this._text = new St.Label({style_class: 'sp-soft'});

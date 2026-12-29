@@ -8,8 +8,8 @@ import {IFACE, PATH, readBattery} from '../control/battery.js';
 import {Card} from './card.js';
 
 export class Battery extends Card {
-    constructor(size, theme) {
-        super('battery', size, theme);
+    constructor(size) {
+        super('battery', size);
         this._icon = new St.Icon({icon_name: 'battery-symbolic', style_class: 'sp-text sp-widget-icon'});
         this._title = new St.Label({style_class: 'sp-title'});
         this._more = new St.Label({style_class: 'sp-soft'});

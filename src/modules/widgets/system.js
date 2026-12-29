@@ -38,8 +38,8 @@ class Meter {
 }
 
 export class System extends Card {
-    constructor(size, theme) {
-        super('system', size, theme);
+    constructor(size) {
+        super('system', size);
         const [width] = this.inner;
         this._cpu = new Meter('Processor', width);
         this._mem = new Meter('Memory', width);

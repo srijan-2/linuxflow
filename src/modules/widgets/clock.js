@@ -20,8 +20,8 @@ const now = () => GLib.DateTime.new_now(GLib.TimeZone.new_local());
 const label = (text, style) => new St.Label({text, style_class: style, x_align: Clutter.ActorAlign.START});
 
 export class Clock extends Card {
-    constructor(size, theme) {
-        super('clock', size, theme);
+    constructor(size) {
+        super('clock', size);
         this._time = new St.Label({style_class: 'sp-display sp-widget-time', y_align: Clutter.ActorAlign.CENTER});
         this._date = label('', 'sp-soft');
         const both = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER, y_expand: true});
@@ -56,8 +56,8 @@ export class Clock extends Card {
 }
 
 export class Calendar extends Card {
-    constructor(size, theme) {
-        super('calendar', size, theme);
+    constructor(size) {
+        super('calendar', size);
         this._head = label('', 'sp-title');
         this._grid = new St.Widget({layout_manager: new Clutter.GridLayout({column_homogeneous: true}), x_expand: true,
             style_class: 'sp-widget-month'});

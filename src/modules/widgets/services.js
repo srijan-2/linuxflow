@@ -21,8 +21,8 @@ const call = (path, iface, method, args, cancellable) => dbus().call(
     SD, path, iface, method, args, null, Gio.DBusCallFlags.NO_AUTO_START, 2000, cancellable);
 
 export class Services extends Card {
-    constructor(size, theme, {units, ports}) {
-        super('services', size, theme);
+    constructor(size, {units, ports}) {
+        super('services', size);
         this._units = units;
         this._ports = ports;
         this._rows = new Map(); // key -> {state label}

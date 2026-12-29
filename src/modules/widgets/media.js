@@ -7,8 +7,8 @@ import {Players} from '../control/media.js';
 import {Card} from './card.js';
 
 export class Media extends Card {
-    constructor(size, theme) {
-        super('media', size, theme);
+    constructor(size) {
+        super('media', size);
         this._none = new St.Label({text: 'No player is running', style_class: 'sp-soft', y_expand: true});
         this.actor.add_child(this._none);
         this._players = new Players(this.actor, () => (this._none.visible = !this._players.any));
