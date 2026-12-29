@@ -80,7 +80,7 @@ export async function run({openWindow, windows}) {
             interface_.set_double('text-scaling-factor', 1);
             a11y.set_boolean('high-contrast', true);
         }],
-        ['scale-2', () => {
+        ['scale-2-sizes-only', () => { // the headless Shell does not rescale its CSS when this is poked, so only the sizes follow
             a11y.set_boolean('high-contrast', false);
             St.ThemeContext.get_for_stage(global.stage).scale_factor = 2; // what a 200 % screen sets
         }],
