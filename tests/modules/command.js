@@ -1,6 +1,7 @@
 // The Command module: palette, sources, search providers, calculator, clipboard, own commands, confirmation, lifecycle.
 // run: SIZE=1920x1080,1280x720 KILL=540
 // run: SIZE=1280x720 KILL=300
+// run: SIZE=3840x2160 KILL=540
 // expect: command failed on a key|command source|command search source|test failure, expected|could not run a result|D-Bus search provider
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -238,6 +239,17 @@ async function basics() {
     await sleep(300);
     check('focus is back after the overview', await until(() => global.display.focus_window === client, 1500), global.display.focus_window?.title);
     await alive('overview');
+
+    {
+        const {scaleFactor: unit} = St.ThemeContext.get_for_stage(global.stage);
+        await open('e');
+        await sleep(400);
+        const [width, height] = palette()._panel.get_transformed_size(), [, y] = palette()._panel.get_transformed_position();
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.currentMonitor.index);
+        check(`fits the screen and is as wide as it should be at ${unit * 100} %`, y + height <= area.y + area.height &&
+            width === Math.min(640 * unit, area.width - 32 * unit), `${width} x ${height} at ${y} of ${area.height}`);
+        await closeAny();
+    }
 
     if (global.display.get_n_monitors() > 1) {
         const second = Main.layoutManager.monitors[1];
@@ -551,8 +563,8 @@ new GLib.MainLoop(null, false).run();`);
             await clipboardText() === 's3cret-value' && !ctx.module._env.history.entries.length, ctx.module._env.history.entries.length);
     }
     hist = ctx.module._env.history;
-    await setClip('gamma three');
-    check('what is copied next is', hist.entries.join() === 'gamma three', hist.entries.length);
+    launcher.spawnv(['gjs', '-m', copier, 'plain']);
+    check('what an app copies next is', await until(() => hist.entries.join() === 'plain-copy', 5000), hist.entries.length);
     launcher.spawnv(['gjs', '-m', copier, 'secret']);
     await sleep(3000);
     // the clipboard changes hands while the text of the first copy is still on its way
@@ -639,13 +651,14 @@ async function confirmation() {
     await open('touch asked');
     await press(Clutter.KEY_Return);
     check('an own command marked "ask first" asks', !!palette()._confirm);
+    await sleep(500);
+    check('nothing ran before', !GLib.file_test(`${tmp}/asked`, GLib.FileTest.EXISTS));
     await press(Clutter.KEY_Escape);
     check('Esc cancels back to the list', !palette()._confirm && isOpen());
     await press(Clutter.KEY_Return);
     await press(Clutter.KEY_Tab);
     await press(Clutter.KEY_Return);
     check('confirmed it runs', await until(() => GLib.file_test(`${tmp}/asked`, GLib.FileTest.EXISTS), 2000));
-    check('nothing ran before', true);
     await open('delete work');
     await press(Clutter.KEY_Return);
     check('deleting a workspace with windows asks (GNOME-style dialog)', await until(() => ctx.ext._indicator._dialog || ws.n_workspaces === 1, 1500));

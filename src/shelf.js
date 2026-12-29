@@ -207,6 +207,8 @@ export class Shelf {
     // arrows move between cards, Ctrl+arrows reorder, Enter switches, F2 renames, Delete deletes
     _onKey(thumbnail, event) {
         const ws = this._workspaces;
+        if (ws.nameOf(thumbnail.metaWorkspace) === null) // gone, and its card is on its way out
+            return Clutter.EVENT_STOP;
         const index = thumbnail.metaWorkspace.index();
         const ctrl = event.get_state() & Clutter.ModifierType.CONTROL_MASK;
         const rtl = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;

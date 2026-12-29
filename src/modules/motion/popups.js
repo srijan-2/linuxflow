@@ -15,8 +15,10 @@ export class Popups {
         this._undo = [
             // open() and close() are the only users of ease(); no duration means shown without animation
             retime(BoxPointer.prototype, 'ease', function (params) {
-                if (!params.duration)
+                if (!params.duration) {
+                    this.set_scale(1, 1); // it may be half open
                     return {};
+                }
                 const opening = !this._muteKeys;
                 if (opening)
                     grow(this);

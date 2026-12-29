@@ -76,8 +76,8 @@ export async function run() {
     // one monitor only cancels the others
     if (pills().length > 1) {
         volume(0.5, 1, null, 1);
-        await sleep(300);
-        check('a request for one monitor shows there and hides the rest', pills()[1].visible && pills()[0].opacity < 255 || !pills()[0].visible);
+        check('a request for one monitor shows there and hides the rest',
+            await until(() => pills()[1].visible && pills()[1].opacity === 255 && !pills()[0].visible, 1000), pills().map(p => p.opacity).join());
     }
 
     // goes away by itself, or on hideAll
@@ -134,6 +134,6 @@ export async function run() {
     check('off: GNOME\'s own show is back', !Object.hasOwn(Main.osdWindowManager, 'show') && !Object.hasOwn(Main.osdWindowManager, 'hideAll'));
     Main.osdWindowManager.show(-1, icon('audio-volume-low-symbolic'), null, 0.1, 1);
     await sleep(200);
-    check('and works', true);
+    check('and works', Main.osdWindowManager._osdWindows.every(w => w.visible), Main.osdWindowManager._osdWindows.map(w => w.visible).join());
     Main.osdWindowManager.hideAll();
 }

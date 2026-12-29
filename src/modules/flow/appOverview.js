@@ -37,7 +37,12 @@ export class AppOverview {
             this._app = Shell.WindowTracker.get_default().focus_app;
         if (!this._app || !this._windows().length)
             return false;
-        this._open();
+        try {
+            this._open();
+        } catch (e) {
+            this.destroy(); // a leaked grab would freeze the desktop
+            throw e;
+        }
         return true;
     }
 

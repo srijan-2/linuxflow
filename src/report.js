@@ -93,12 +93,13 @@ export class Report {
     _place() {
         const overview = Main.overview.visibleTarget;
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const {scaleFactor: unit} = St.ThemeContext.get_for_stage(global.stage); // CSS does this by itself
         this._box.style = `width: 25em; padding: ${SPACE.l}px; spacing: ${SPACE.s}px; ` +
-            `max-height: ${Math.round(area.height * (overview ? 0.5 : 0.7))}px;`;
+            `max-height: ${Math.round(area.height * (overview ? 0.5 : 0.7) / unit)}px;`;
         const [, width] = this._box.get_preferred_width(-1);
         const [, height] = this._box.get_preferred_height(width);
-        this._box.set_position(area.x + area.width - width - SPACE.m,
-            overview ? area.y + area.height - height - SPACE.m : area.y + SPACE.m);
+        this._box.set_position(area.x + area.width - width - SPACE.m * unit,
+            overview ? area.y + area.height - height - SPACE.m * unit : area.y + SPACE.m * unit);
     }
 }
 

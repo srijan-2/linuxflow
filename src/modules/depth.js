@@ -152,7 +152,7 @@ export class Depth {
         this._settings = this._gnome = this._interface = this._camera = this._pictures = this._power = this._strip =
             this._injections = null;
         // while locked the lock screen still wants to know; switched off, nobody may use it
-        if (Main.sessionMode.currentMode === 'user')
+        if (!Main.sessionMode.isLocked)
             GLib.unlink(`${DEPTH_CACHE}/current.json`);
         this._written = null;
     }

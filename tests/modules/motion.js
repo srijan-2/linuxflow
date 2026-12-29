@@ -339,6 +339,20 @@ export async function run() {
         before = new Set(extras()); // Spaces has a new panel menu
         await settled(`off and on while ${name}`, 'a');
     }
+    for (const [name, set, act] of [
+        ['minimising', '_minimizing', () => find('a').minimize()],
+        ['restoring', '_unminimizing', () => find('a').unminimize()],
+        ['maximising', '_resizing', () => find('a').maximize(3)],
+        ['shrinking', '_resizing', () => find('a').unmaximize(3)],
+    ]) {
+        await during(set, act, 100);
+        Main.sessionMode.pushMode('unlock-dialog');
+        check(`locked while ${name}: finished at once`, await until(() => !ext._modules, 3000) && !busy());
+        Main.sessionMode.popMode('unlock-dialog');
+        await until(() => module());
+        before = new Set(extras());
+        await settled(`locked and unlocked while ${name}`, 'a');
+    }
     a.force_exit();
     await gone('killed after that', 'f');
     st.slow_down_factor = SLOW;

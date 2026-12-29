@@ -127,6 +127,7 @@ export class Palette {
     _build() {
         const monitor = Main.layoutManager.currentMonitor;
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const {scaleFactor: unit} = St.ThemeContext.get_for_stage(global.stage); // CSS does this by itself
         this._root = new St.Widget({name: 'sp-command', reactive: true, x: 0, y: 0, width: global.stage.width, height: global.stage.height, opacity: 0});
         this._root.connect('button-press-event', (actor, event) => {
             const [x, y] = event.get_coords();
@@ -137,7 +138,7 @@ export class Palette {
         this._root.connect('key-press-event', (_, event) => this._key(event));
         this._panel = new St.BoxLayout({
             style_class: 'sp-surface-raised sp-command-panel', vertical: true, reactive: true,
-            width: Math.min(WIDTH, area.width - 32), accessible_name: 'Command palette',
+            width: Math.min(WIDTH * unit, area.width - 32 * unit), accessible_name: 'Command palette',
         });
         this._panel.set_position(area.x + Math.round((area.width - this._panel.width) / 2), area.y + Math.round(area.height * 0.15));
         this._panel.connect('button-press-event', () => {
@@ -149,7 +150,7 @@ export class Palette {
         this._entry.clutter_text.connect('key-press-event', (_, event) => this._key(event));
         this._scroll = new St.ScrollView({
             style_class: 'sp-command-scroll', hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true, clip_to_allocation: true, style: `max-height: ${Math.round(area.height * 0.5)}px;`,
+            overlay_scrollbars: true, clip_to_allocation: true, style: `max-height: ${Math.round(area.height * 0.5 / unit)}px;`,
         });
         this._list = new St.BoxLayout({vertical: true, accessible_role: Atk.Role.LIST, accessible_name: 'Results'});
         this._scroll.add_child(this._list);

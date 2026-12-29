@@ -159,8 +159,8 @@ class SpacesIndicator extends PanelMenu.Button {
         const entry = new St.Entry({text: ws.name(index), can_focus: true});
         const save = () => {
             // saving the untouched placeholder must not turn it into a fixed name
-            const text = entry.text === `Workspace ${target.index() + 1}` ? '' : entry.text;
-            ws.rename(target, text);
+            if (ws.nameOf(target) !== null) // it may have gone meanwhile, as one made for a fullscreen window does
+                ws.rename(target, entry.text === `Workspace ${target.index() + 1}` ? '' : entry.text);
             this._dialog.close();
         };
         entry.clutter_text.connect('activate', save);
@@ -186,7 +186,8 @@ class SpacesIndicator extends PanelMenu.Button {
         // the dialog is modal, but re-read the position in case something else reordered
         this._open(`Delete “${ws.name(index)}”?`, text, 'Move and delete', () => {
             this._dialog.close();
-            ws.remove(target.index());
+            if (ws.nameOf(target) !== null)
+                ws.remove(target.index());
         });
     }
 

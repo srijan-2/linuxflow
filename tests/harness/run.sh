@@ -6,6 +6,7 @@
 #   MODULES=dock,motion        optional Spaces modules to switch on ("none" by default)
 #   EXTRA=uuid,uuid            installed extensions to copy in   DCONF=file  their settings
 #   SPIKE_HOME=dir             keep the home between runs, to stand in for logging in again
+#   GLASS=1                    for tests that can also run with the Glass module
 #   LOG=file  OUT=dir  MODE=ubuntu  KILL=240 (seconds)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,7 +44,7 @@ monitors=
 for size in $(echo "${SIZE:-1920x1080}" | tr ',' ' '); do monitors="$monitors --virtual-monitor $size"; done
 
 env -i PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 HOME="$T" SPIKE="$test" OUT="$out" SIZE="${SIZE:-1920x1080}" \
-  EXTRA="${EXTRA:-}" MODULES="${MODULES:-}" MODE="${MODE:-}" MONITORS="$monitors" KILL="${KILL:-240}" MOCKS="$here/mocks.py" \
+  EXTRA="${EXTRA:-}" MODULES="${MODULES:-}" MODE="${MODE:-}" GLASS="${GLASS:-}" MONITORS="$monitors" KILL="${KILL:-240}" MOCKS="$here/mocks.py" \
   XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" XDG_STATE_HOME="$T/state" \
   XDG_RUNTIME_DIR="$T/run" XDG_DATA_DIRS=/usr/local/share:/usr/share \
   XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_ID=mock GIO_USE_VFS=local NO_AT_BRIDGE=1 \

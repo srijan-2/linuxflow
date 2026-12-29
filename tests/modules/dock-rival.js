@@ -2,6 +2,7 @@
 // run: EXTRA=ubuntu-dock@ubuntu.com KILL=300
 // run: EXTRA=dash-to-panel@jderose9.github.com KILL=300
 import Gio from 'gi://Gio';
+import {uninstallExtension} from 'resource:///org/gnome/shell/ui/extensionDownloader.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {check, env, pointer, shot, sleep, SPACES, spaces, toggle, until} from '../harness/lib.js';
@@ -14,6 +15,7 @@ export async function run() {
     await toggle(rival);
     const lists = () => JSON.stringify(['enabled-extensions', 'disabled-extensions'].map(key => global.settings.get_strv(key).filter(i => i !== SPACES)));
     const before = lists();
+    const dynamic = new Gio.Settings({schema_id: 'org.gnome.mutter'}).get_boolean('dynamic-workspaces');
     const ext = await spaces('dock');
     const settings = ext.getSettings('org.gnome.shell.extensions.spaces.dock');
     const dock = () => ext._modules.get('dock');
@@ -88,4 +90,15 @@ export async function run() {
     ext._settings.set_boolean('module-dock', false);
     await sleep(500);
     check('and it stays on', running());
+
+    // removed in GNOME's Extensions app: nothing of ours runs after this
+    ext._settings.set_boolean('module-dock', true);
+    await until(() => settings.get_strv('waiting-for').length);
+    switchOff(settings, [rival]);
+    await until(() => !!dock()?._bar);
+    const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+    check('Spaces has the workspaces static', !mutter.get_boolean('dynamic-workspaces') && dynamic);
+    uninstallExtension(SPACES);
+    check('removing Spaces through GNOME brings the other dock back', await until(running) && lists() === before, lists());
+    check('and GNOME’s workspace setting', await until(() => mutter.get_boolean('dynamic-workspaces')));
 }

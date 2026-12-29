@@ -71,8 +71,14 @@ export class Wallpaper {
         }
         const dark = this._interface.get_string('color-scheme') === 'prefer-dark';
         let file = Gio.File.new_for_commandline_arg(this._settings.get_string(dark ? 'picture-uri-dark' : 'picture-uri'));
-        this._monitor = file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, cancellable);
-        this._monitor.connectObject('changed', () => this._later(SETTLE), this);
+        try {
+            this._monitor = file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, cancellable);
+            this._monitor.connectObject('changed', () => this._later(SETTLE), this);
+        } catch (e) {
+            if (cancellable.is_cancelled())
+                throw e;
+            // no inotify instance left: a new picture under the same name goes unnoticed, nothing else
+        }
         if (file.get_basename().endsWith('.xml'))
             file = await this._slide(file, cancellable);
 

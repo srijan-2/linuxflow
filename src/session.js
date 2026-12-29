@@ -24,6 +24,9 @@ const LOGIN_DELAY = 10000;
 const isDrawn = window => window.get_frame_rect().width > 0;
 const hasApp = id => ({app}) => app?.get_id() === id;
 
+const MARKER = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'spaces-login']);
+const PID = `${new Gio.Credentials().get_unix_pid()}`;
+
 export class Session {
     // settings: the main ones and those of the profiles. onChange() follows every change of .entries or .running,
     // onDamaged(path) is told about a profile that could not be read and was set aside.
@@ -52,24 +55,29 @@ export class Session {
         this._screens.destroy();
     }
 
-    // True once per login: not after unlock or re-enable. The marker holds the Shell's process id,
+    // True until claimLogin(), once per login: not after unlock or re-enable. The marker holds the Shell's process id,
     // because the runtime directory can outlive a logout while another session keeps it open.
-    claimLogin() {
-        const marker = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'spaces-login']);
-        const pid = `${new Gio.Credentials().get_unix_pid()}`;
+    get newLogin() {
         try {
-            if (new TextDecoder().decode(GLib.file_get_contents(marker)[1]) === pid)
-                return false;
+            return new TextDecoder().decode(GLib.file_get_contents(MARKER)[1]) !== PID;
         } catch {
-            // first login since boot
+            return true; // first login since boot
         }
-        GLib.file_set_contents(marker, pid);
-        return true;
     }
 
+    claimLogin() {
+        if (this.newLogin)
+            GLib.file_set_contents(MARKER, PID);
+    }
+
+    // claimed when it starts: the screen may lock before that, and then it is still to do after the unlock
+    // shortcut: a lock in the middle of it ends it, to be finished from the menu; resume it when somebody misses that
     restoreAtLogin() {
         // whatever autostarts is not in anybody's way, so nothing is parked
-        this._login = this._after(LOGIN_DELAY, () => this._restore(this._store.login, false));
+        this._login = this._after(LOGIN_DELAY, () => {
+            this.claimLogin();
+            this._restore(this._store.login, false);
+        });
     }
 
     // --- profiles

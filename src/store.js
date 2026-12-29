@@ -37,11 +37,16 @@ export class Store {
 
     // changed() runs after every change, by whichever process
     watch(changed) {
-        this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
-        this._monitor.connect('changed', (_, file, other, event) => {
-            if (event !== Gio.FileMonitorEvent.CHANGED && event !== Gio.FileMonitorEvent.ATTRIBUTE_CHANGED)
-                changed();
-        });
+        try {
+            this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._monitor.connect('changed', (_, file, other, event) => {
+                if (event !== Gio.FileMonitorEvent.CHANGED && event !== Gio.FileMonitorEvent.ATTRIBUTE_CHANGED)
+                    changed();
+            });
+        } catch (e) {
+            // a user has 128 inotify instances for all programs together; lists are then only as fresh as their opening
+            console.warn(`Spaces: changes to profiles cannot be watched: ${e.message}`);
+        }
         for (const [settings, key] of [[this._own, 'last'], [this._own, 'login'], [this._settings, 'auto-restore']]) {
             if (settings.connectObject)
                 settings.connectObject(`changed::${key}`, changed, this);

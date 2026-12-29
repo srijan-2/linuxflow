@@ -116,6 +116,11 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id}
 
     if (number <= 5) {
         check('waits before starting', ext._session._timers.size === 1 && !ext._session.running && !windows().length);
+        if (number === 2) { // the screen locks before it has begun
+            await disable();
+            ext = await enable();
+            check('locked and unlocked meanwhile: still to come', ext._session._timers.size === 1 && !ext._session.running);
+        }
         // one app autostarts by itself during the wait
         start('test.Early');
         await until(() => ext._session.running || ext._session.entries.length);

@@ -3,6 +3,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Indicator} from './indicator.js';
@@ -50,8 +51,10 @@ export default class SpacesExtension extends Extension {
             }, path => Main.notifyError('A damaged profile was set aside', `The file is kept as ${path}`));
         this._indicator = new Indicator(this._workspaces, this._session);
         // claimed even when the option is off, so turning it on later waits for the next login
-        if (this._session.claimLogin() && this._settings.get_boolean('auto-restore'))
+        if (this._session.newLogin && this._settings.get_boolean('auto-restore'))
             this._session.restoreAtLogin();
+        else
+            this._session.claimLogin();
         this._shelf = new Shelf(this._workspaces, {
             rename: index => this._indicator.renameCurrent(index),
             delete: index => this._indicator.deleteCurrent(index),
@@ -92,9 +95,17 @@ export default class SpacesExtension extends Extension {
         }, this);
     }
 
+    // In disable(): the user turned Spaces off or removed it. It is neither the screen lock, nor GNOME restarting it
+    // because an extension that was enabled earlier went off.
+    get leaving() {
+        return !Main.sessionMode.isLocked && Main.extensionManager.lookup(this.uuid)?.state === ExtensionState.DEACTIVATING;
+    }
+
     // Runs on every screen lock too, so it must not revert GNOME settings:
     // going back to dynamic workspaces would delete the empty ones.
     disable() {
+        // removed through GNOME, which leaves it in the list of enabled ones: the last chance to put the settings back
+        const removed = this.leaving && Main.extensionManager.lookup(this.uuid).enabled;
         this._settings.disconnectObject(this);
         this._modules.destroy();
         this._theme.destroy();
@@ -107,6 +118,8 @@ export default class SpacesExtension extends Extension {
         this._shelf.destroy();
         this._workspaces.destroy();
         this._indicator.destroy();
+        if (removed)
+            restore(this._settings);
         this._session = this._report = this._keys = this._shelf = this._workspaces = this._indicator = this._settings = null;
     }
 

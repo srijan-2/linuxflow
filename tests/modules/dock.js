@@ -211,6 +211,9 @@ export async function run({windows}) {
     await sleep(500);
 
     // previews with the pointer
+    app('Files').open_new_window(-1);
+    check('a second window again', await until(() => count('Files') === 4), count('Files'));
+    await sleep(1000);
     await pointer.move(...place(dock, 'Files'), 4);
     check('previews show each window here', await until(() => bar()._previews.item === icon(dock, 'Files') && cards().length === 2), cards().length);
     let closed = 0;

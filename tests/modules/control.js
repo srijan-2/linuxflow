@@ -21,6 +21,7 @@ export async function start(parts) {
     for (const key of ['focus', 'battery', 'media', 'osd', 'grouping', 'history', 'devices'])
         settings.set_boolean(key, parts.includes(key));
     await sleep(300);
+    check(`Glass is ${env('GLASS')[0] === '1' ? 'on' : 'off'}`, !!ext._modules.get('glass') === (env('GLASS')[0] === '1'));
     check('control starts', !ext._modules.errors.size && parts.every(p => part(ext, p)), JSON.stringify([...ext._modules.errors]));
     return ext;
 }
