@@ -15,10 +15,11 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Profiles (K) | main | merged |
 | Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
-| Command (H), Dock (F), Control (I) | main | merged |
-| Tiling, Monitors, Widgets | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
-| Lock (D6-D10): packaging and lifecycle test only | main | implementing |
-| Reviews: security, performance, visual, regression | | pending |
+| Command (H), Dock (F), Control (I), Tiling (G), Monitors (B) | main | merged |
+| Widgets | `.claude/worktrees/widgets`, branch `module/widgets` | implementing |
+| Lock (D6-D10) | `.claude/worktrees/lock`, branch `module/lock` | implementing |
+| Reviews: security and bugs of everything up to Control | main | done, findings fixed |
+| Reviews: Tiling, Monitors, Widgets, Lock; performance; visual | | pending |
 | Installer for two extensions, README, package | | pending |
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
@@ -43,6 +44,20 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | A16 pinned windows | verified | `modules/flow.js` `shelf.js` | nested `flow-switch.js` | |
 | A17 fullscreen workspaces (off) | verified | `modules/flow/fullscreen.js` | nested `flow-fullscreen.js`, also saving and restoring a profile meanwhile | needs "Keep empty workspaces"; lock only simulated |
 | A18 recent-use order (off) | verified | `modules/flow/recent.js` | nested | |
+
+### B · Monitors (experimental, off)
+
+Mutter 46 has one set of workspaces and one active one for all monitors. This moves windows between them so that it looks
+otherwise; it is not independence. How, and what else was tried: [monitors-findings.md](monitors-findings.md).
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| B1 a workspace for each monitor | experimental | `modules/monitors.js` `monitors/plan.js` | nested, two and three virtual monitors, every frame compared; 300 random courses offline | other extensions see where GNOME keeps the windows |
+| B2 monitor-aware switching | experimental | `monitors.js` `monitors/view.js` `flow/edge.js` | nested; swipes only by the tracker's signals | cards, indicator and overview swipes are about the main monitor |
+| B3 moving windows across | experimental | same | nested | a window over two monitors goes with the larger part |
+| B4 identity and reconnect | experimental | `monitors/plan.js` | nested, through Mutter's display configuration | a real cable open |
+| B5 one monitor | experimental | `monitors.js` | nested | |
+| B6 off | experimental | `monitors/setting.js` | nested: switched off, lock, crash; uninstall without a Shell | |
 
 ### C · Motion
 
@@ -94,6 +109,19 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | F8 pin, reorder, menu, assign | partial | `dock/bar.js` | nested | files cannot be dropped on icons; unpinning is in the menu only |
 | F9 position, size, keyboard | verified | `dock/bar.js` | nested, three edges, up to 28 icons | primary monitor only; more than about 60 icons do not fit; no long press for touch |
 
+### G · Tiling
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| G1 targets | verified | `modules/tiling.js` `tiling/drag.js` | nested, virtual mouse, two monitors, beside Flow's edge drag | touch, scale 2 and right-to-left untested |
+| G2 shortcuts, restore | verified | `tiling.js` `tiling/tiles.js` | nested; left, right and restore on GNOME's keys | the others ship unset, the page suggests keys; no thirds |
+| G3 side by side | verified | `tiling/chooser.js` | nested, keyboard and mouse | |
+| G4 shared divider | verified | `tiling/resize.js` `tiling/geometry.js` | nested, 20 drags without drift; three windows 5.7 / 18.7 ms a frame, other tests running | Mutter does not tell minimum sizes: a stubborn window makes its neighbour give way 0.4 s later |
+| G5 groups | verified | `tiling/tiles.js` | nested | |
+| G6 arrangements last | verified | `tiling/tiles.js` through `session.addPart` | nested, saved at 1920x1080, restored at 1280x720 | |
+| G7 switcher for here | verified | `tiling/switcher.js` | nested | ships without a shortcut |
+| G8 with Tiling Assistant | verified | `tiling/{rival,taken}.js` | nested with Ubuntu's, and a real click in the preferences | the one from extensions.gnome.org in unit tests only |
+
 ### H · Command
 
 | ID | State | Files | Evidence | Limits, remaining |
@@ -123,7 +151,7 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
 | K1 several profiles | verified | `session.js` `store.js` `prefs/profiles.js` `indicator.js` | nested `modules/profiles.js` | |
-| K2 contents | partial | `placing.js` `layout.js` | nested | tiling and assignments need their modules to call `session.addPart` |
+| K2 contents | verified | `placing.js` `layout.js` `tiling/tiles.js` | nested, with tiles and groups | app assignments are settings, the same for all profiles |
 | K3 switching | verified | `session.js` `placing.js` | nested | |
 | K4 progress, cancel, retry | verified | `report.js` `session.js` | nested | |
 | K5 no duplicates | verified | `session.js` | nested; ten GNOME apps by a one-off script | an app without StartupNotify started moments before a restore can start twice; not tried: Firefox, VS Code, snaps, Electron, tray apps |
