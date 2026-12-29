@@ -25,7 +25,8 @@ export async function run() {
     // a volume key: appears where it belongs
     const focus = global.stage.key_focus;
     volume(0.3);
-    await sleep(400);
+    await sleep(100);
+    await until(() => pills().every(p => p.visible && ![p, p._box].some(a => a.get_transition('translation-y') || a.get_transition('opacity'))), 3000);
     for (const [i, pill] of pills().entries()) {
         const m = Main.layoutManager.monitors[i];
         const [x, y] = pill._box.get_transformed_position();

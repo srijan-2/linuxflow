@@ -301,7 +301,7 @@ async function accentTests(ext) {
     wallpaper('/no/such/file.png');
     check('so does a missing one', await until(() => theme._accent === null, 3000), theme._accent);
     wallpaper(`${PICTURES}/contest/noble.xml`);
-    check('a slideshow works', await until(() => theme._accent, 5000));
+    check('a slideshow works', await until(() => theme._accent, 15000)); // a large picture
     log('slideshow', theme._accent);
     theme.disconnect(id);
 

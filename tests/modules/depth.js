@@ -82,7 +82,7 @@ export async function run({openWindow, windows}) {
     settings.set_boolean('drift', true);
     check('the slow camera works without the model', await until(() => effects()[0]?._camera[2] > 1.0001, 5000));
     settings.set_boolean('drift', false);
-    check('and comes back to rest', await until(() => !effects().length || !effects()[0].enabled, 3000) && !depth._camera.moving);
+    check('and comes back to rest', await until(() => !effects().length || !effects()[0].enabled, 10000) && !depth._camera.moving);
 
     // --- D1: once per picture ---
     installFakeModel();

@@ -69,7 +69,7 @@ Exec=env WAYLAND_DISPLAY=spikes-0 GDK_BACKEND=wayland gjs ${data}/app.js ${id} $
         const titles = ['one', 'm1', 'm2', 'max', 'min', 'gone', 'mute'];
         ['test.One', 'test.Multi', 'test.Max', 'test.Min', 'test.Gone', 'test.Mute']
             .forEach(id => start(`${id}.desktop`));
-        check('stand-in apps start', await until(() => titles.every(win)), windows().map(w => w.title));
+        check('stand-in apps start', await until(() => titles.every(t => win(t)?.get_frame_rect().width)), windows().map(w => w.title)); // and are drawn
         await sleep(1000);
         const place = (title, index, x, y, w, h) => {
             win(title).change_workspace_by_index(index, false);
