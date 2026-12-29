@@ -29,7 +29,7 @@ shell() {
 if wanted unit; then
     glib-compile-schemas --strict --targetdir="$T" "$root/src/schemas"
     for test in "$root"/tests/*.test.js; do
-        GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" gjs -m "$test"
+        TMPDIR="$T" GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" gjs -m "$test"
     done
 fi
 if wanted "install and uninstall"; then "$root/tests/install.test.sh"; fi

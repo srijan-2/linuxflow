@@ -43,7 +43,7 @@ export function batteryText({state, timeToEmpty, timeToFull, energyRate, energyF
         title = 'Not charging';
     const parts = [];
     if (energyRate > 0.05 && (state === CHARGING || state === DISCHARGING))
-        parts.push(`${energyRate.toFixed(1)} W ${state === CHARGING ? 'in' : 'out'}`);
+        parts.push(`${energyRate.toFixed(1)} W`); // the title says which way
     if (energyFull > 0 && energyFullDesign > 0)
         parts.push(`Health ${Math.min(100, Math.round(100 * energyFull / energyFullDesign))} %`);
     return {title, subtitle: parts.join(' · ')};

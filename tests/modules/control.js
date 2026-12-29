@@ -170,7 +170,7 @@ async function battery() {
     const ext = await start(['battery']);
     const item = part(ext, 'battery')._item;
     check('battery details appear', await until(() => item.visible, 5000));
-    check('time left, power and health', item.title === '2 h 30 min left' && item.subtitle === '9.5 W out · Health 83 %', `${item.title} | ${item.subtitle}`);
+    check('time left, power and health', item.title === '2 h 30 min left' && item.subtitle === '9.5 W · Health 83 %', `${item.title} | ${item.subtitle}`);
     const device = '/org/freedesktop/UPower/devices/DisplayDevice';
     const iface = 'org.freedesktop.UPower.Device';
     mock(device, iface, 'State', GLib.Variant.new_uint32(1));
