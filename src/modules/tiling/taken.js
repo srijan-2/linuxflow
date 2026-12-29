@@ -24,10 +24,14 @@ export function takeEdgeTiling(own) {
 
 export function giveEdgeTiling(own) {
     const before = own.get_string(NOTE);
-    if (before === 'null')
-        mutter().reset(KEY);
-    else if (before === 'true' || before === 'false')
-        mutter().set_boolean(KEY, before === 'true');
+    const settings = mutter();
+    if (settings.get_boolean(KEY)) {
+        // the user has turned it on meanwhile: that is what they want now
+    } else if (before === 'null') {
+        settings.reset(KEY);
+    } else if (before === 'true' || before === 'false') {
+        settings.set_boolean(KEY, before === 'true');
+    }
     own.reset(NOTE);
     Gio.Settings.sync();
 }

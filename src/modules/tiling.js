@@ -180,9 +180,9 @@ export class Tiling {
         const window = global.display.focus_window;
         if (!this._tiles.canTile(window) && !window?.allows_move())
             return;
+        const {width, height} = this._tiles.get(window)?.before ?? this._tiles.normal(window); // before it is un-maximised
         if (window.get_maximized())
             window.unmaximize(Meta.MaximizeFlags.BOTH);
-        const {width, height} = this._tiles.get(window)?.before ?? this._tiles.normal(window);
         const area = this._tiles.area(window);
         const rect = {
             x: Math.max(area.x, Math.round(area.x + (area.width - width) / 2)),
@@ -193,7 +193,7 @@ export class Tiling {
             return;
         }
         this._tiles.glide.expect(window);
-        window.move_frame(true, rect.x, rect.y);
+        window.move_resize_frame(true, rect.x, rect.y, width, height);
     }
 
     _offer(window) {

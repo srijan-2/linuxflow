@@ -187,10 +187,12 @@ export class Session {
     }
 
     _restore(id, park) {
-        this._cancel(this._login); // asked for by hand first: don't run twice
         const profile = this.running || !this._workspaces.active || !id ? null : this._store.load(id);
         if (!profile)
             return false;
+        // asked for by hand before the one at login: that one is not to come any more, also not after the next unlock
+        this._cancel(this._login);
+        this.claimLogin();
         const previous = this.current === id ? null : this._store.load(this.current);
         this._store.current = id;
 

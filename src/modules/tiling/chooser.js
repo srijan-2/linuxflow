@@ -101,8 +101,17 @@ export class Chooser {
             return;
         this._window = window;
         this._edges = edges;
-        this._build(window, edges, windows);
-        this._grab = Main.pushModal(this._actor, {actionMode: Shell.ActionMode.POPUP});
+        try {
+            if (this._build(window, edges, windows))
+                this._grab = Main.pushModal(this._actor, {actionMode: Shell.ActionMode.POPUP});
+        } finally {
+            if (!this._grab) { // or it would lie over everything, with nobody to take it away
+                this._actor?.destroy();
+                this._actor = null;
+            }
+        }
+        if (!this._grab)
+            return;
         if (!(this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD)) { // somebody else has it
             this.close();
             return;
@@ -117,6 +126,7 @@ export class Chooser {
         this._panel.ease({opacity: 255, scale_x: 1, scale_y: 1, duration: TIME.normal, mode: CURVE.enter});
     }
 
+    // false: there is no room for them
     _build(window, edges, windows) {
         const {scaleFactor: k} = St.ThemeContext.get_for_stage(global.stage);
         const {monitor} = this._tiles.get(window);
@@ -146,6 +156,8 @@ export class Chooser {
         const places = arrange(sizes, {
             x: MARGIN * k, y: top, width: rect.width - 2 * MARGIN * k, height: rect.height - top - MARGIN * k,
         }, {gap: GAP * k, padding: PADDING * k, caption: below, minWidth: MIN_WIDTH * k, maxScale: MAX_SCALE});
+        if (!places.length)
+            return false;
         this._cards = windows.map((w, i) => {
             const place = places[i];
             const width = Math.max(place.width, MIN_WIDTH * k);
@@ -181,6 +193,7 @@ export class Chooser {
             this.close();
             return Clutter.EVENT_STOP;
         });
+        return true;
     }
 
     _pick(window, edges, monitor, picture) {

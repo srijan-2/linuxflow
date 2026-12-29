@@ -5,7 +5,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {check, pointer, sleep, until} from '../harness/lib.js';
 import {active, at, find, go, wm} from './flow/client.js';
-import {furnish, monitor, now, over, setup, still, titles, visible} from './monitors/setup.js';
+import {furnish, monitor, mutter, now, ONLY, over, setup, still, titles, visible} from './monitors/setup.js';
 export async function run() {
     const {ext, module} = await setup('flow');
     await until(() => module()?.on);
@@ -47,6 +47,27 @@ export async function run() {
     await sleep(1500);
     check('fullscreen on the second monitor makes no workspace', wm.n_workspaces === 4 && find('1two').is_fullscreen(), wm.n_workspaces);
     client.tell('unfullscreen', '1two');
+    await sleep(800);
+    // on the main monitor it does, and it goes again, although Mutter has the windows of the other monitor there as well
+    await go(0);
+    const settled = homes();
+    for (const round of [1, 2]) {
+        client.tell('fullscreen', '0a');
+        check('fullscreen on the main monitor makes one', await until(() => wm.n_workspaces === 5, 5000));
+        await sleep(1200);
+        client.tell('unfullscreen', '0a');
+        await until(() => wm.n_workspaces === 4, 5000);
+        await sleep(800);
+        check(`which is gone afterwards, round ${round}`, wm.n_workspaces === 4 && active() === 0 && homes() === settled, `${wm.n_workspaces} ${active()} ${homes()} not ${settled}`);
+    }
+    await client.open('video');
+    client.tell('fullscreen', 'video');
+    await until(() => wm.n_workspaces === 5, 5000);
+    await sleep(1200);
+    client.tell('close', 'video');
+    await until(() => wm.n_workspaces === 4, 5000);
+    await sleep(800);
+    check('also when it is closed while fullscreen', wm.n_workspaces === 4 && active() === 0 && homes() === settled, `${wm.n_workspaces} ${active()} ${homes()} not ${settled}`);
     ext.getSettings('org.gnome.shell.extensions.spaces.flow').set_boolean('fullscreen-workspaces', false);
     await sleep(1000);
 
@@ -81,5 +102,35 @@ export async function run() {
     pair[0].change_workspace(at(3));
     await sleep(500);
     check('one that is sent away leaves the group', !tiles.group(pair[1]));
+
+    // two swipes, the second while the first has still to come to rest
+    module().switchTo(1, at(0));
+    await sleep(800);
+    const tracker = Main.wm._workspaceAnimation._swipeTracker;
+    const swipe = async () => {
+        tracker.emit('begin', 1);
+        const group = module()._view._group, points = group.getSnapPoints(), from = group.progress;
+        tracker.emit('update', from + 0.6 * (points[1] - points[0]));
+        await sleep(30);
+        tracker.emit('end', 600, from + (points[1] - points[0]));
+    };
+    await swipe();
+    await sleep(60);
+    await swipe();
+    await sleep(1500);
+    check('two quick swipes go two workspaces', show(1) === 2, show(1));
+
+    // GNOME draws workspaces in another way than this knows
+    const gnome = Main.wm._workspaceAnimation;
+    const real = gnome._swipeTracker;
+    ext._settings.set_boolean('module-monitors', false);
+    await sleep(500);
+    const own = ext.getSettings('org.gnome.shell.extensions.spaces.monitors');
+    gnome._swipeTracker = null;
+    ext._settings.set_boolean('module-monitors', true);
+    await sleep(1000);
+    check('it cannot start: the user is told and nothing is changed', ext._modules.errors.has('monitors') && !module() &&
+        mutter.get_user_value(ONLY) === null && own.get_string('snapshot') === '');
+    gnome._swipeTracker = real;
     client.quit();
 }

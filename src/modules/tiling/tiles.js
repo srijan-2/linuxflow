@@ -15,6 +15,7 @@ const TINY = 120; // px no tile gets smaller than, whatever the app says
 let remembered = null;
 
 const size = r => ({width: r.width, height: r.height});
+const workspaceOf = w => w.is_on_all_workspaces() ? null : w.get_workspace(); // also null: a second screen without workspaces
 
 export class Tiles {
     // onChange(): tiles, groups or their places are not what they were
@@ -22,7 +23,8 @@ export class Tiles {
         this._settings = settings;
         this._session = session;
         this._onChange = onChange;
-        this._tiles = new Map(); // window -> {edges, monitor, before: {x, y, width, height} from the work area's corner}
+        // window -> {edges, monitor, before: {x, y, width, height} from the work area's corner, mates: its last group}
+        this._tiles = new Map();
         this._groups = new Map(); // window -> Set of windows, itself included
         this._moved = new Set(); // windows that have just changed workspace
         this._limits = new WeakMap(); // window -> [width, height] it did not get smaller than
@@ -40,6 +42,7 @@ export class Tiles {
         global.display.connectObject(
             'workareas-changed', () => this.refresh(false),
             'window-entered-monitor', (_, monitor, window) => this._entered(window, monitor), this);
+        global.workspace_manager.connectObject('active-workspace-changed', () => this._seen(), this);
         this._settings.connectObject('changed::gap', () => this.refresh(), this);
     }
 
@@ -47,6 +50,7 @@ export class Tiles {
         this._settings.disconnectObject(this);
         global.window_manager.disconnectObject(this);
         global.display.disconnectObject(this);
+        global.workspace_manager.disconnectObject(this);
         [...this._tiles.keys(), ...this._groups.keys()].forEach(window => window.disconnectObject(this));
         this._tiles.clear();
         this._groups.clear();
@@ -73,7 +77,8 @@ export class Tiles {
     }
 
     isShown(window) {
-        return this._tiles.has(window) && !window.get_maximized() && !window.is_fullscreen() && !window.minimized;
+        return this._tiles.has(window) && !window.get_maximized() && !window.is_fullscreen() && !window.minimized &&
+            global.display.get_n_monitors() > 0;
     }
 
     // the group of a window, itself included, or null
@@ -101,7 +106,9 @@ export class Tiles {
     }
 
     area(window, monitor = this._tiles.get(window)?.monitor ?? window.get_monitor()) {
-        return window.get_work_area_for_monitor(monitor);
+        // Asked about a screen that is gone, Mutter ends the whole Shell; window.get_monitor() can still name that one.
+        const {display} = global;
+        return window.get_work_area_for_monitor(monitor < display.get_n_monitors() ? monitor : display.get_primary_monitor());
     }
 
     // smallest sizes as fractions, for moving edges
@@ -269,8 +276,10 @@ export class Tiles {
             return;
         }
         const time = GLib.get_monotonic_time();
+        const active = global.workspace_manager.get_active_workspace();
         let tight = [];
-        for (const window of this.tiled.filter(w => this.isShown(w))) {
+        // an app out of sight does not answer, so it is not judged before _seen()
+        for (const window of this.tiled.filter(w => this.isShown(w) && w.located_on_workspace(active))) {
             const tile = this._tiles.get(window);
             // shortcut: an app busy for longer than this is judged by its old size; ask again if that is ever seen
             if (!tile.answered && time - tile.time < ANSWER * 1000) {
@@ -305,6 +314,14 @@ export class Tiles {
         }
     }
 
+    // another workspace is in view: its apps have from now on to follow
+    _seen() {
+        const time = GLib.get_monotonic_time();
+        this._tiles.forEach(tile => (tile.time = time));
+        if (this._tiles.size)
+            this._settleSoon();
+    }
+
     // without room for everybody this changes nothing, and Mutter keeps what is too large on the screen
     _fit(windows) {
         this.setEdges(windows, fit(this.edges(windows), this.limits(windows)), {glide: true});
@@ -334,10 +351,11 @@ export class Tiles {
         this._partingId ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._partingId = 0;
             for (const w of this._moved) {
-                if ([...this.group(w) ?? []].some(other => other.get_workspace() !== w.get_workspace()))
-                    this._leave(w);
+                if ([...this.group(w) ?? []].some(other => workspaceOf(other) !== workspaceOf(w)))
+                    this._part(w);
             }
             this._moved.clear();
+            this._reunite();
             this._onChange();
             return GLib.SOURCE_REMOVE;
         });
@@ -362,11 +380,12 @@ export class Tiles {
         const tile = this._tiles.get(window);
         if (!tile || tile.monitor === monitor || this._session.running)
             return;
-        this._leave(window);
+        this._part(window);
         tile.monitor = monitor;
         if (!this.isShown(window))
             return;
         this._joinNeighbours(window);
+        this._reunite();
         this._place(window, true);
         this._onChange();
     }
@@ -381,15 +400,14 @@ export class Tiles {
             (overlaps(this._tiles.get(w).edges, edges) ? covered : visible).push(w));
         if (!visible.length)
             return;
-        covered.forEach(w => this._leave(w));
+        covered.forEach(w => this._part(w));
         this.join(window, visible[0]);
     }
 
     // the topmost tiles on a screen, without the window itself
     _neighbours(window, monitor) {
-        const here = w => w.is_on_all_workspaces() ? null : w.get_workspace(); // a second screen has no workspaces
         const candidates = this.tiled.filter(w => w !== window && this.isShown(w) &&
-            this._tiles.get(w).monitor === monitor && here(w) === here(window));
+            this._tiles.get(w).monitor === monitor && workspaceOf(w) === workspaceOf(window));
         const top = global.display.sort_windows_by_stacking(candidates).at(-1);
         return top ? this.beside(top).filter(w => w !== window) : [];
     }
@@ -406,8 +424,32 @@ export class Tiles {
     }
 
     leaveGroup(window) {
+        this.group(window)?.forEach(w => delete this._tiles.get(w)?.mates); // the user wants it so
         this._leave(window);
         this._onChange();
+    }
+
+    // Out of its group because it or another went elsewhere, or is covered. Tiles that lie side by side again some time
+    // later find each other: back from a workspace for a fullscreen video, or when the second screen is plugged in again.
+    _part(window) {
+        const group = [...this.group(window) ?? []];
+        for (const tile of group.map(w => this._tiles.get(w)).filter(Boolean))
+            tile.mates ??= group;
+        this._leave(window);
+    }
+
+    _reunite() {
+        for (const [window, tile] of this._tiles) {
+            if (!tile.mates || this._groups.has(window) || !this.isShown(window))
+                continue;
+            const mate = tile.mates.find(w => w !== window && this.isShown(w) && this._tiles.get(w).monitor === tile.monitor &&
+                workspaceOf(w) === workspaceOf(window) && !this.beside(w).some(b => overlaps(this._tiles.get(b).edges, tile.edges)));
+            if (!mate)
+                continue;
+            this.join(window, mate);
+            if (tile.mates.every(w => !this._tiles.has(w) || this.group(window).has(w)))
+                this.group(window).forEach(w => delete this._tiles.get(w)?.mates);
+        }
     }
 
     _leave(window) {
@@ -459,6 +501,8 @@ export class Tiles {
                     window.raise();
             });
         }
+        if (!minimized && this._tiles.has(window))
+            this._settleSoon(); // the work area may be another one now
         this._onChange();
     }
 
@@ -467,7 +511,7 @@ export class Tiles {
     remember() {
         const id = w => w.get_stable_sequence();
         remembered = {
-            tiles: this.tiled.map(w => ({id: id(w), ...this._tiles.get(w)})),
+            tiles: this.tiled.map(w => ({id: id(w), ...this._tiles.get(w), mates: this._tiles.get(w).mates?.map(id)})),
             groups: [...new Set(this._groups.values())].map(group => [...group].map(id)),
         };
     }
@@ -475,10 +519,14 @@ export class Tiles {
     // tiling: whether tiles are ours to keep; groups are in any case
     recall(tiling) {
         const all = new Map(global.display.list_all_windows().map(w => [w.get_stable_sequence(), w]));
-        for (const {id, ...tile} of tiling ? remembered?.tiles ?? [] : []) {
+        const screens = global.display.get_n_monitors();
+        for (const {id, mates, ...tile} of tiling ? remembered?.tiles ?? [] : []) {
             const window = all.get(id);
             if (window) {
-                this._tiles.set(window, {...tile, answered: true});
+                this._tiles.set(window, {
+                    ...tile, answered: true, mates: mates?.map(m => all.get(m)).filter(Boolean),
+                    monitor: tile.monitor < screens ? tile.monitor : window.get_monitor(),
+                });
                 this._watch(window);
             }
         }

@@ -31,14 +31,19 @@ export class View {
         this._monitors = monitors;
     }
 
+    // Throws if this GNOME Shell is not the one this was made for
+    static check() {
+        const controller = WorkspaceAnimationController?.prototype;
+        if (!controller?._prepareWorkspaceSwitch || !controller._switchWorkspaceBegin || !Main.wm._workspaceAnimation?._swipeTracker ||
+            !SecondaryMonitorDisplay?.prototype._updateWorkspacesView || !Workspace?.prototype._isMyWindow)
+            throw new Error('This GNOME Shell draws workspaces differently');
+    }
+
     enable() {
         this._injections = new InjectionManager();
         const monitors = this._monitors;
-        const controller = WorkspaceAnimationController?.prototype;
-        const tracker = Main.wm._workspaceAnimation?._swipeTracker;
-        if (!controller?._prepareWorkspaceSwitch || !controller._switchWorkspaceBegin || !tracker ||
-            !SecondaryMonitorDisplay?.prototype._updateWorkspacesView || !Workspace?.prototype._isMyWindow)
-            throw new Error('This GNOME Shell draws workspaces differently');
+        const controller = WorkspaceAnimationController.prototype;
+        const tracker = Main.wm._workspaceAnimation._swipeTracker;
 
         // GNOME slides all monitors: leave only the main one. On the object, not the class: Motion overrides the class,
         // and of two overrides there the first to go takes the other along.
@@ -60,7 +65,9 @@ export class View {
         const gnome = Main.wm._workspaceAnimation;
         this._ids = [
             tracker.connect('begin', (_, index) => {
+                const arrive = this._arrive; // the last swipe has not come to rest yet, but it counts, like GNOME's
                 this.stop();
+                arrive?.();
                 if (!monitors.on || monitors.isMain(index))
                     gnome._switchWorkspaceBegin(tracker, index);
                 else
@@ -132,7 +139,7 @@ export class View {
         if (!this._group)
             return;
         this._group.destroy();
-        this._group = null;
+        this._group = this._arrive = null;
         Meta.enable_unredirect_for_display(global.display);
     }
 
@@ -195,6 +202,7 @@ export class View {
         const {index, all} = this._swipe;
         const points = this._group.getSnapPoints();
         const target = points.reduce((best, p, i) => Math.abs(p - progress) < Math.abs(points[best] - progress) ? i : best, 0);
-        this._ease(points[target], duration, () => this._monitors.switchTo(index, all[target], null, false));
+        this._arrive = () => this._monitors.switchTo(index, all[target], null, false);
+        this._ease(points[target], duration, this._arrive);
     }
 }

@@ -44,6 +44,7 @@ export class Monitors {
     }
 
     enable() {
+        View.check(); // here, where a failure is reported, and before any setting of GNOME's is changed
         this._settings = this._context.settings('monitors');
         this._mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._screens = new Screens();

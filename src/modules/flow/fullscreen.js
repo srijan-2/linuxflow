@@ -149,8 +149,9 @@ export class FullscreenWorkspaces {
             return;
         if (window?.get_workspace() === own)
             this._take(window, own, home);
-        // Windows the user put here in the meantime keep the workspace; then it is a normal one from now on.
-        if (own.list_windows().some(w => !w.is_on_all_workspaces()))
+        // Windows the user put here in the meantime keep the workspace; then it is a normal one from now on. Those of
+        // another monitor are here only because of the module Monitors.
+        if (own.list_windows().some(w => !w.is_on_all_workspaces() && this._session.homeOf(own, w) === own))
             return;
         if (own.active)
             home.activate(global.get_current_time());
