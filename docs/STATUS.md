@@ -20,7 +20,7 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
 | Reviews: Tiling, Monitors, Lock | main | done, findings fixed |
 | Reviews: Widgets; performance; visual | | pending |
-| Installer for two extensions, README, package | main | done; pictures pending |
+| Installer for two extensions, README, package | main | done |
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
 merge: `tests/run-all.sh together`, `core`, and the module's own test. The whole suite before a release.

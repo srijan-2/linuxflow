@@ -3,7 +3,7 @@
 Named workspaces that stay, and a desktop around them that feels like one thing. For GNOME Shell 46 on Wayland
 (Ubuntu 24.04). Version 0.2.0.
 
-![Two windows side by side, workspace name in the panel, dock](docs/images/desktop.jpg)
+![Windows over a desktop with a clock and a calendar, the workspace's name in the panel, the dock](docs/images/desktop.jpg)
 
 Everything is tested in an isolated GNOME Shell. What still needs a real screen, touchpad or login is listed in
 [docs/checklist.md](docs/checklist.md); what is finished and what is not, in [docs/STATUS.md](docs/STATUS.md).
@@ -55,7 +55,9 @@ in **Spaces preferences → Modules** (`gnome-extensions prefs spaces@antimatter
 | ![Overview with named cards](docs/images/overview.jpg) | ![Command palette](docs/images/command.jpg) |
 | ![Two tiled windows](docs/images/tiled.jpg) | ![Lock screen](docs/images/lock.jpg) |
 
-The pictures are from the test Shell, with GNOME's own apps. Wallpaper: Ubuntu 24.04, by orbitelambda.
+The pictures are from the test Shell, with GNOME's own apps. Wallpaper: "Province of the south
+of France" by orbitelambda, from Ubuntu 24.04, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+the pictures that show it are under the same licence.
 
 ## Workspaces
 
