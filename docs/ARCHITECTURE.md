@@ -44,6 +44,8 @@ export class Dock {
   `static giveBack(context)` (after a crash or a failed start) and `src/restore.js` (uninstall without a Shell).
 - Everything a module connects, it connects with `connectObject(..., this)` or stores, so `disable()` can undo it.
   Timers are stored and removed. Overrides go through `InjectionManager`. Actors are destroyed.
+- Never remove or retype a settings key once released. On Wayland the old code runs until logout, and GSettings ends the
+  whole Shell when a key is missing. `tests/install.test.sh` holds the list.
 - Private Shell API is allowed only where nothing public exists. Check that it is there before patching, fall back to
   stock behaviour if not, and list it in the table below.
 - Pure logic (maths, parsing, ranking) goes in files without Shell imports, tested with plain `gjs`.

@@ -30,6 +30,20 @@ env -i PATH="$PATH" LANG=C.UTF-8 HOME="$T" XDG_CONFIG_HOME="$T/config" XDG_DATA_
     test -s "$XDG_DATA_HOME/spaces/pre-install.dconf"
     echo "ok   settings backup"
 
+    # an update is installed under a running Shell, whose old code goes on until logout: GSettings ends the whole Shell
+    # when it reads a key that is gone. Keys of released versions, with their types:
+    for key in manage-workspaces:b auto-restore:b snapshot:s workspaces:a\(ss\) new-workspace:as rename-workspace:as \
+        delete-workspace:as reorder-workspace-left:as reorder-workspace-right:as; do
+      test "$(gsettings --schemadir "$ext/schemas" range org.gnome.shell.extensions.spaces "${key%%:*}")" = "type ${key#*:}" ||
+        { echo "FAIL settings key $key of 0.1.0 is gone or changed"; exit 1; }
+    done
+    gsettings --schemadir "$ext/schemas" set org.gnome.shell.extensions.spaces new-workspace "[\"<Super>n\"]"
+    before=$(cat "$XDG_DATA_HOME/spaces/pre-install.dconf")
+    "$ROOT/install.sh" >/dev/null
+    gsettings --schemadir "$ext/schemas" get org.gnome.shell.extensions.spaces new-workspace | grep -q Super
+    test "$(cat "$XDG_DATA_HOME/spaces/pre-install.dconf")" = "$before"   # still the settings from before Spaces
+    echo "ok   update keeps settings, their keys and the first backup"
+
     # what an enabled extension leaves behind
     gjs -m "$ROOT/tests/enabled-state.js" "$ext"
     test "$(gsettings get org.gnome.mutter dynamic-workspaces)" = false
