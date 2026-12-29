@@ -19,6 +19,7 @@ const WIDTH = 640;
 const PAGE = 6;
 const SHOWN = 20; // rows; about nine fit, and each costs time on every key
 const ICON = 28;
+const LOW = 44; // no row is lower than this, see sp-command-row
 const SETTLE = 500 * 1000; // us
 const KEYS = '↑ ↓ choose · Enter opens · Esc closes';
 const HINT = 'Type to search · = calculates · clip + space for the clipboard';
@@ -34,7 +35,8 @@ export class Palette {
         this._theme = theme;
         this._source = source;
         this._items = [];
-        this._rows = [];
+        this._rows = []; // one for each item
+        this._made = []; // and those kept for later: making a row costs far more than changing what it says
     }
 
     get isOpen() {
@@ -114,6 +116,7 @@ export class Palette {
     }
 
     _drop() {
+        this._later();
         this._root?.remove_all_transitions();
         this._backdrop?.destroy(); // first: it watches the parents of the panel, which are about to go
         this._backdrop = null;
@@ -121,6 +124,7 @@ export class Palette {
         this._root = this._panel = this._entry = this._scroll = this._list = this._message = this._footer = this._confirm = null;
         this._items = [];
         this._rows = [];
+        this._made = [];
         this._closing = false;
     }
 
@@ -148,6 +152,7 @@ export class Palette {
         this._entry = new St.Entry({style_class: 'sp-entry sp-command-entry', hint_text: 'Search', can_focus: true, accessible_name: 'Search'});
         this._entry.clutter_text.connect('text-changed', () => this._changed());
         this._entry.clutter_text.connect('key-press-event', (_, event) => this._key(event));
+        this._fit = Math.ceil(area.height * 0.5 / unit / LOW);
         this._scroll = new St.ScrollView({
             style_class: 'sp-command-scroll', hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC,
             overlay_scrollbars: true, clip_to_allocation: true, style: `max-height: ${Math.round(area.height * 0.5 / unit)}px;`,
@@ -191,16 +196,40 @@ export class Palette {
     }
 
     _fill() {
-        this._list.destroy_all_children();
-        this._rows = this._items.map((item, i) => this._row(item, i));
-        this._rows.forEach(r => this._list.add_child(r));
+        this._later();
+        this._rows = this._items.slice(0, this._fit).map((item, i) => this._row(item, i));
+        this._made.slice(this._rows.length).forEach(row => {
+            row.hide();
+            row._item = null;
+        });
         this._after();
+        if (this._rows.length < this._items.length) {
+            this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this._idle = 0;
+                this._rest();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _later() {
+        if (this._idle)
+            GLib.source_remove(this._idle);
+        this._idle = 0;
+    }
+
+    // the rows nobody sees before scrolling: after the letter is on the screen, or when they are needed
+    _rest() {
+        this._later();
+        for (let i = this._rows.length; i < this._items.length; i++)
+            this._rows.push(this._row(this._items[i], i));
     }
 
     // answers from outside come after what is already there, so nothing moves under the user's selection
     _append(items) {
         if (!this._root || this._confirm)
             return;
+        this._rest();
         const known = new Set(this._items.map(i => i.id));
         for (const item of items) {
             if (this._items.length >= SHOWN)
@@ -208,9 +237,7 @@ export class Palette {
             if (known.has(item.id))
                 continue;
             this._items.push(item);
-            const row = this._row(item, this._items.length - 1);
-            this._rows.push(row);
-            this._list.add_child(row);
+            this._rows.push(this._row(item, this._items.length - 1));
         }
         this._after();
     }
@@ -229,40 +256,63 @@ export class Palette {
     }
 
     _row(item, index) {
-        const row = new St.BoxLayout({
-            style_class: 'sp-row sp-command-row', reactive: true, accessible_role: Atk.Role.LIST_ITEM,
-            accessible_name: `${item.title}${item.subtitle ? `, ${item.subtitle}` : ''}`,
-        });
-        row.add_child(new St.Widget({style_class: 'sp-lume sp-command-lume', y_align: Clutter.ActorAlign.CENTER, opacity: 0}));
-        const icon = typeof item.icon === 'function' ? item.icon(ICON) : null;
-        row.add_child(icon ?? new St.Icon({
-            style_class: 'sp-command-icon', icon_size: ICON, y_align: Clutter.ActorAlign.CENTER,
-            ...typeof item.icon === 'string' ? {icon_name: item.icon} : item.icon ? {gicon: item.icon} : {icon_name: 'application-x-executable-symbolic'},
-        }));
-        const texts = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        texts.add_child(label(item.title, 'sp-text sp-command-title'));
-        if (item.subtitle)
-            texts.add_child(label(item.subtitle, 'sp-small'));
-        row.add_child(texts);
-        if (item.source)
-            row.add_child(label(item.source, 'sp-small sp-command-source'));
-        row._more = label('', 'sp-chip sp-command-chip');
+        const row = this._made[index] ??= this._makeRow();
+        const {subtitle} = item;
+        row._item = item;
+        row.accessible_name = `${item.title}${subtitle ? `, ${subtitle}` : ''}`;
+        row.remove_style_pseudo_class('selected');
+        row.get_first_child().opacity = 0;
         row._more.visible = false;
+        row._own?.destroy();
+        row._own = typeof item.icon === 'function' ? item.icon(ICON) : null;
+        row._icon.visible = !row._own;
+        if (row._own)
+            row.insert_child_above(row._own, row._icon);
+        else if (item.icon && typeof item.icon !== 'string')
+            row._icon.gicon = item.icon;
+        else
+            row._icon.icon_name = item.icon || 'application-x-executable-symbolic';
+        row._title.text = item.title;
+        for (const [part, text] of [[row._subtitle, subtitle], [row._from, item.source]]) {
+            part.text = text || '';
+            part.visible = !!text;
+        }
+        row.show();
+        return row;
+    }
+
+    _makeRow() {
+        const row = new St.BoxLayout({style_class: 'sp-row sp-command-row', reactive: true, accessible_role: Atk.Role.LIST_ITEM});
+        row.add_child(new St.Widget({style_class: 'sp-lume sp-command-lume', y_align: Clutter.ActorAlign.CENTER, opacity: 0}));
+        row._icon = new St.Icon({style_class: 'sp-command-icon', icon_size: ICON, y_align: Clutter.ActorAlign.CENTER});
+        row.add_child(row._icon);
+        const texts = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        row._title = label('', 'sp-text sp-command-title');
+        row._subtitle = label('', 'sp-small');
+        texts.add_child(row._title);
+        texts.add_child(row._subtitle);
+        row.add_child(texts);
+        row._from = label('', 'sp-small sp-command-source');
+        row.add_child(row._from);
+        row._more = label('', 'sp-chip sp-command-chip');
         row.add_child(row._more);
         row.connect('motion-event', () => {
-            if (this._selected !== item.id)
-                this._select(this._items.indexOf(item));
+            if (row._item && this._selected !== row._item.id)
+                this._select(this._items.indexOf(row._item));
             return Clutter.EVENT_PROPAGATE;
         });
         row.connect('button-release-event', (_, event) => {
             if (event.get_button() === Clutter.BUTTON_PRIMARY)
-                this._activate(this._items.indexOf(item));
+                this._activate(this._items.indexOf(row._item));
             return Clutter.EVENT_STOP;
         });
+        this._list.add_child(row);
         return row;
     }
 
     _select(index) {
+        if (index >= this._rows.length)
+            this._rest();
         const old = this._rows.find(r => r.has_style_pseudo_class('selected'));
         const row = this._rows[index];
         if (old && old !== row) {

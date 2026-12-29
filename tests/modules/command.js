@@ -168,6 +168,7 @@ export async function run({openWindow}) {
         await small();
     } else {
         await sources();
+        await rows();
         await remote();
         await calculator();
         await clipboard();
@@ -188,6 +189,38 @@ const setClip = async text => {
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
     await sleep(150);
 };
+
+// rows are used again for the next letter: nothing of the item before may stay
+async function rows() {
+    await open();
+    const p = palette();
+    const wrong = [];
+    let most = 0, first = Infinity;
+    for (const text of ['e', '2+2', 'a', 'qzxqzx', 'set', 'e', 'zebra', 'a']) {
+        p._entry.text = text;
+        first = Math.min(first, p._items.length > p._fit ? p._items.length - p._rows.length : Infinity);
+        await sleep(120);
+        most = Math.max(most, p._rows.length);
+        const seen = p._list.get_children().filter(r => r.visible);
+        if (seen.length !== p._items.length)
+            wrong.push(`${text}: ${seen.length} rows for ${p._items.length}`);
+        seen.forEach((r, i) => {
+            const item = p._items[i];
+            const own = r._item === item && r._title.text === item.title && r._subtitle.text === (item.subtitle || '') && r._from.text === item.source &&
+                r.accessible_name.startsWith(item.title) && r.has_style_pseudo_class('selected') === (item.id === p._selected);
+            if (!own)
+                wrong.push(`${text} ${i}: ${r._title.text} for ${item.title}`);
+        });
+        if (seen.some(r => r.height < 44 * St.ThemeContext.get_for_stage(global.stage).scale_factor))
+            wrong.push(`${text}: a row lower than LOW`);
+    }
+    check('each row says what its item is, also when used again', !wrong.length && most > 12, `${most} ${wrong.join('; ')}`);
+    check('rows out of sight come after the letter', first > 0 && first < Infinity, first);
+    p._entry.text = 'e';
+    await press(Clutter.KEY_End);
+    check('End at once after a letter goes to the last one', p._selected === p._items.at(-1).id && p._rows.at(-1).has_style_pseudo_class('selected'));
+    await closeAny();
+}
 
 async function basics() {
     const app = imports.gi.Shell.AppSystem.get_default().lookup_app('test.Zebra.desktop');
