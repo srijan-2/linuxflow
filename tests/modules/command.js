@@ -215,7 +215,7 @@ async function rows() {
             wrong.push(`${text}: a row lower than LOW`);
     }
     check('each row says what its item is, also when used again', !wrong.length && most > 12, `${most} ${wrong.join('; ')}`);
-    check('rows out of sight come after the letter', first > 0 && first < Infinity, first);
+    check('rows out of sight come after the letter', p._fit >= 20 || (first > 0 && first < Infinity), first); // at 4K all are in sight
     p._entry.text = 'e';
     await press(Clutter.KEY_End);
     check('End at once after a letter goes to the last one', p._selected === p._items.at(-1).id && p._rows.at(-1).has_style_pseudo_class('selected'));

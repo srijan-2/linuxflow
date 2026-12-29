@@ -1,7 +1,7 @@
 # Status
 
 Resume here. Requirements and acceptance criteria are in [ROADMAP.md](ROADMAP.md), evidence levels in
-[TESTING.md](TESTING.md).
+[TESTING.md](TESTING.md), speed in [PERFORMANCE.md](PERFORMANCE.md), security in [SECURITY.md](SECURITY.md).
 
 States: **pending** · **implementing** · **integrated** (merged, tests pass) · **verified** (acceptance shown at the
 level named) · **partial** · **experimental** · **blocked**.
@@ -19,7 +19,7 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Widgets (J) | main | merged |
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
 | Reviews: Tiling, Monitors, Lock, Widgets | main | done, findings fixed |
-| Performance | | pending |
+| Performance | main | measured, see [PERFORMANCE.md](PERFORMANCE.md) |
 | Installer for two extensions, README, package | main | done |
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
@@ -130,7 +130,7 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
 | H1 opens at once | verified | `modules/command.js` `command/palette.js` | nested; shortcut to first frame 44 to 53 ms | |
-| H2 apps, windows, workspaces, profiles, actions | verified | `command/{sources,rank}.js` | nested and `command.test.js` | 24 ms of work per key with 140 apps, other tests running |
+| H2 apps, windows, workspaces, profiles, actions | verified | `command/{sources,rank}.js` | nested and `command.test.js` | 13.5 ms of work per key (median), 28 ms the slowest, with 95 entries of apps |
 | H3 files, settings | verified | `command/search.js` | nested with a fake search provider | real providers open |
 | H4 calculator | verified | `command/calc.js` | offline and nested | |
 | H5 clipboard history (off) | verified | `command/clipboard.js` | nested with a real client that marks a secret, also after it quits | an app that does not mark its secrets is not recognised |

@@ -1,7 +1,7 @@
 # Testing
 
 ```
-tests/run-all.sh            everything (about 10 minutes and growing)
+tests/run-all.sh            everything (more than an hour one after the other)
 tests/run-all.sh dock       only parts whose name contains "dock"
 tests/harness/run.sh tests/modules/dock.js     one test, full output
 ```
