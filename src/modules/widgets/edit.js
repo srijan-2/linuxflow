@@ -59,6 +59,8 @@ export class Edit {
         this._shield.add_child(w.root);
         this._handleBox = new Clutter.Actor();
         this._shield.add_child(this._handleBox);
+        this._toolBox = new Clutter.Actor(); // above every handle, or a neighbour could cover a button
+        this._shield.add_child(this._toolBox);
         this._buildBar(monitor);
         this._shield.connectObject(
             'key-press-event', (_a, event) => this._key(event),
@@ -132,6 +134,7 @@ export class Edit {
         for (const [kind, handle] of this._handles) {
             if (!w.cards.get(kind)?.placed) {
                 this._handles.delete(kind);
+                handle._tools.destroy();
                 handle.destroy();
             }
         }
@@ -142,9 +145,9 @@ export class Edit {
             if (!handle)
                 this._handles.set(kind, handle = this._newHandle(kind));
             handle.set({width: card.actor.width, height: card.actor.height, accessible_name: `${KINDS[kind].title} widget, ${sizeOf(card).join(' by ')} cells`});
-            if (!this._drag || this._drag.handle !== handle)
-                handle.set_position(card.target.x, card.target.y);
             handle._tools.get_children().forEach(b => (b.visible = b._shows(kind)));
+            if (!this._drag || this._drag.handle !== handle)
+                this._put(handle, card.target.x, card.target.y);
         }
         this._add.destroy_all_children();
         this._add.add_child(new St.Label({text: 'Add', style_class: 'sp-soft', y_align: Clutter.ActorAlign.CENTER}));
@@ -155,7 +158,7 @@ export class Edit {
 
     _newHandle(kind) {
         const handle = new St.BoxLayout({style_class: 'sp-row sp-widget-handle', vertical: true, reactive: true, can_focus: true, track_hover: true});
-        const tools = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.END, style_class: 'sp-widget-tools'});
+        const tools = new St.BoxLayout({style_class: 'sp-widget-tools'});
         const tool = (name, icon, shows, act) => {
             const b = button('', `${name} ${KINDS[kind].title}`, () => act(), icon);
             b._shows = shows;
@@ -165,9 +168,8 @@ export class Edit {
         tool('Make smaller', 'list-remove-symbolic', k => sizes(k).length > 1, () => this._size(kind, -1));
         tool('Make larger', 'list-add-symbolic', k => sizes(k).length > 1, () => this._size(kind, 1));
         tool('Remove', 'window-close-symbolic', () => true, () => this._remove(kind));
-        tools.translation_y = -36 * this._w.geometry.k; // hangs above the widget, so it never covers what the widget says
-        handle._tools = tools;
-        handle.add_child(tools);
+        handle._tools = tools; // hangs above the widget, so it never covers what the widget says
+        this._toolBox.add_child(tools);
         handle.connect('button-press-event', (_a, event) => {
             if (event.get_button() !== Clutter.BUTTON_PRIMARY)
                 return Clutter.EVENT_PROPAGATE;
@@ -179,6 +181,13 @@ export class Edit {
         this._handleBox.add_child(handle);
         handle._kind = kind;
         return handle;
+    }
+
+    // a handle and its buttons together
+    _put(handle, x, y) {
+        handle.set_position(x, y);
+        const [, width] = handle._tools.get_preferred_width(-1);
+        handle._tools.set_position(Math.round(x + handle.width - width), Math.round(y - 36 * this._w.geometry.k));
     }
 
     // ---- changes: each one is stored at once ----
@@ -231,7 +240,7 @@ export class Edit {
         d.moved ||= Math.hypot(x - d.handle.x, y - d.handle.y) > 4;
         if (!d.moved)
             return Clutter.EVENT_STOP;
-        d.handle.set_position(x, y);
+        this._put(d.handle, x, y);
         const card = this._w.cards.get(d.kind);
         card.actor.remove_all_transitions();
         card.actor.set_position(x, y);

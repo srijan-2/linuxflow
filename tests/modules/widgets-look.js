@@ -80,8 +80,12 @@ export async function run({openWindow, windows}) {
             interface_.set_double('text-scaling-factor', 1);
             a11y.set_boolean('high-contrast', true);
         }],
-        ['no-animations', () => {
+        ['scale-2', () => {
             a11y.set_boolean('high-contrast', false);
+            St.ThemeContext.get_for_stage(global.stage).scale_factor = 2; // what a 200 % screen sets
+        }],
+        ['no-animations', () => {
+            St.ThemeContext.get_for_stage(global.stage).scale_factor = 1;
             interface_.set_boolean('enable-animations', false);
         }],
     ];

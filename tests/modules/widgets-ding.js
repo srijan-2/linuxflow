@@ -1,5 +1,5 @@
 // Widgets next to Ubuntu's desktop icons (ding): the icons keep their clicks, and ding's see-through window does not count as covering.
-// run: GLASS=0
+// run: GLASS=0 MODE=ubuntu
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -16,6 +16,7 @@ export async function run() {
     const w = mod(ext);
     const {timers} = await cardsModule(ext);
     const ding = () => global.get_window_actors().find(a => a.meta_window.customJS_ding);
+    log('windows', global.get_window_actors().map(a => `${a.meta_window.title}|${a.meta_window.window_type}|${a.meta_window.skip_taskbar}|${a.meta_window.customJS_ding}`).join(' ; '));
     check('ding has its window', await until(() => !!ding(), 8000));
     check('ding is not counted as a window that hides widgets', w._frames().length === 0 && [...w.cards.values()].every(c => c.seen) && timers.size >= 2, `${w._frames().length} ${timers.size}`);
     const clock = w.cards.get('clock');
