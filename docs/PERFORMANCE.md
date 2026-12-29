@@ -11,7 +11,7 @@ Measured on 2026-12-29 and 30 with `tests/run-all.sh "module perf"`, nothing els
 | CPU while nothing happens | 7 ms a second | no more than without | 15 ms a second more |
 | Repaints while nothing happens | 0 | 0.1 a second at most, each module alone | 2 a second |
 | Command palette, one letter, median / slowest | | 13.5 / 28 ms | 16 ms (median) |
-| Memory over 50 times on and off | | 312 -> 313 -> 313 MB | 0.2 MB each time |
+| Memory over 40 times on and off, after the first 10 | | 312 -> 313 -> 313 MB | 0.2 MB each time |
 
 At 60 pictures a second a frame has 16.7 ms.
 

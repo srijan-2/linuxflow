@@ -21,7 +21,7 @@ Never present one as another.
 ## Harness
 
 `tests/harness/run.sh` starts `gnome-shell --headless` with its own HOME, dconf, session bus and a private **system** bus
-with mocks (`mocks.py`: GDM, logind, UPower). At most two Shells run at once (`SLOTS`). It installs what `package.sh`
+with mocks (`mocks.py`: GDM, logind, UPower). At most two Shells run at once (`SLOTS`; three are fine on this machine), so parts can be started side by side. It installs what `package.sh`
 builds, so tests run what ships. Options are listed at the top of the script.
 
 Module tests live in `tests/modules/<name>.js`, export `run()`, and use `tests/harness/lib.js`:
