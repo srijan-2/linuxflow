@@ -10,7 +10,7 @@ import {shortcutRow} from './shortcut.js';
 // A list of things the user typed: each can be removed, and a new one is checked before it is kept.
 // read() gives the stored list, write(list) stores it, parse(text) returns the value or null.
 function listEditor(page, {title, description, hint, max, read, write, parse, show, bad}) {
-    const group = new Adw.PreferencesGroup({title, description});
+    const group = new Adw.PreferencesGroup({title, description: description ?? ''});
     page.add(group);
     let rows = [];
     const entry = new Adw.EntryRow({title: hint, show_apply_button: false});
