@@ -21,6 +21,10 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Reviews: Tiling, Monitors, Lock, Widgets | main | done, findings fixed |
 | Performance | main | measured, see [PERFORMANCE.md](PERFORMANCE.md) |
 | Installer for two extensions, README, package | main | done |
+| Whole suite on the final code (2026-12-30) | main | 63 parts and the speed test passed; four of the parts at the second try, after faults in the tests were corrected (commit 8a72094) |
+| Next | the user | install, then [checklist.md](checklist.md): nothing of 0.2.0 has run in the real session |
+
+72 rows below are verified, 6 partial (C4, F8, I4, I7, J2, J6), 6 experimental (Monitors), none blocked.
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
 merge: `tests/run-all.sh together`, `core`, and the module's own test. The whole suite before a release.
