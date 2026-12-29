@@ -24,7 +24,8 @@ function button(icon, name, onClick) {
     return b;
 }
 
-class Row {
+// One player: art, names and the three buttons. Also used by the Widgets module.
+export class Row {
     constructor(player) {
         this.player = player;
         this.actor = new St.BoxLayout({style_class: 'sp-control-media-row', x_expand: true, visible: false});
@@ -78,14 +79,15 @@ class Row {
     }
 }
 
-export class Media {
+// A Row for every MPRIS player that is running, added to `box`. sync() is called when rows come, go, show or hide.
+export class Players {
+    constructor(box, sync) {
+        this._box = box;
+        this._sync = sync;
+    }
+
     enable() {
         this._rows = new Map();
-        this._card = new St.BoxLayout({
-            style_class: 'sp-card sp-control-media', vertical: true, x_expand: true, visible: false,
-            accessible_name: 'Media players',
-        });
-        this._indicator = install([this._card], 2);
         this._cancel = new Gio.Cancellable();
         this._watch = Gio.DBus.session.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus',
             'NameOwnerChanged', '/org/freedesktop/DBus', null, Gio.DBusSignalFlags.NONE,
@@ -118,9 +120,11 @@ export class Media {
             row.player.disconnectObject(this);
         }
         this._rows?.forEach(row => row.destroy());
-        this._rows = null;
-        uninstall(this._indicator);
-        this._indicator = this._card = this._watch = this._cancel = null;
+        this._rows = this._watch = this._cancel = null;
+    }
+
+    get any() {
+        return [...this._rows?.values() ?? []].some(row => row.actor.visible);
     }
 
     _add(name) {
@@ -129,7 +133,7 @@ export class Media {
         const player = new MprisPlayer(name);
         const row = new Row(player);
         this._rows.set(name, row);
-        this._card.add_child(row.actor);
+        this._box.add_child(row.actor);
         player.connectObject(
             'show', () => this._show(row, true),
             'hide', () => this._show(row, false),
@@ -144,8 +148,26 @@ export class Media {
         row.actor.visible = on;
         this._sync();
     }
+}
+
+export class Media {
+    enable() {
+        this._card = new St.BoxLayout({
+            style_class: 'sp-card sp-control-media', vertical: true, x_expand: true, visible: false,
+            accessible_name: 'Media players',
+        });
+        this._indicator = install([this._card], 2);
+        this._players = new Players(this._card, () => this._sync());
+        this._players.enable();
+    }
+
+    disable() {
+        this._players?.disable();
+        uninstall(this._indicator);
+        this._indicator = this._card = this._players = null;
+    }
 
     _sync() {
-        this._card.visible = this._card.get_children().some(c => c.visible);
+        this._card.visible = this._players.any;
     }
 }

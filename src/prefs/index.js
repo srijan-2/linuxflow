@@ -9,6 +9,7 @@ import * as Dock from './dock.js';
 import {flow} from './flow.js';
 import * as Glass from './glass.js';
 import {fill as motion} from './motion.js';
+import * as Widgets from './widgets.js';
 
 export const PAGES = {
     glass: {title: 'Glass', subtitle: 'One look, blur, and an accent from your wallpaper', fill: Glass.fill},
@@ -18,4 +19,5 @@ export const PAGES = {
     command: {title: 'Command', subtitle: 'Search and run everything from the keyboard', fill: Command.fill},
     control: {title: 'Control', subtitle: 'Focus, battery, media, on-screen displays, grouped notifications, sound devices', fill: Control.fill},
     depth: DepthPage,
+    widgets: {title: 'Widgets', subtitle: 'Clock, calendar, battery, media and more on the desktop, below your windows', fill: Widgets.fill},
 };

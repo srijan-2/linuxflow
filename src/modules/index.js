@@ -8,6 +8,7 @@ import {Dock} from './dock.js';
 import {Flow} from './flow.js';
 import {Glass} from './glass.js';
 import {Motion} from './motion.js';
+import {Widgets} from './widgets.js';
 
 export const MODULES = {
     glass: Glass,
@@ -17,4 +18,5 @@ export const MODULES = {
     command: Command,
     control: Control,
     depth: Depth,
+    widgets: Widgets,
 };
