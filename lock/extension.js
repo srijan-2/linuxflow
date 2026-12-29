@@ -5,17 +5,28 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {Face} from './face.js';
+import {Guard} from './guard.js';
+
 export default class SpacesLock extends Extension {
+    // Returns at once: GNOME waits for this before it goes on with other extensions.
     enable() {
-        try {
-            this._dialog = Main.screenShield?._dialog;
-        } catch (e) {
-            console.error(`Spaces Lock: left GNOME's lock screen as it is: ${e.message}`);
-            this.disable();
-        }
+        this._guard?.close();
+        const guard = this._guard = new Guard();
+        guard.wrap(() => {
+            const again = () => this.enable();
+            // other screens, or another extension that puts its own clock here: from the start
+            guard.connect(Main.layoutManager, 'monitors-changed', again);
+            const dialog = Main.screenShield._dialog;
+            guard.connect(dialog._stack, 'child-added', again);
+            guard.connect(dialog._stack, 'child-removed', again);
+            this._face = new Face(guard, dialog, this.getSettings());
+            return this._face.show();
+        })();
     }
 
     disable() {
-        this._dialog = null;
+        this._guard?.close();
+        this._guard = this._face = null;
     }
 }
