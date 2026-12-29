@@ -30,7 +30,8 @@ const gear = title => all(window).find(w => w instanceof Gtk.Button && w.tooltip
     if (only) {
         await sleep(1000);
         gear(only).emit('clicked');
-        window.title = `page ${only}`;
+        const page = all(window).find(w => w instanceof Adw.NavigationPage && w.title === only);
+        page.connect('shown', () => (window.title = `page ${only}`)); // it has stopped sliding in: a click now lands on it
         return;
     }
     window.title = 'page main';
