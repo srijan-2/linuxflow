@@ -116,12 +116,18 @@ class Systemd(Object):
             raise dbus.DBusException(f'unit {name} not loaded', name=f'{SD}.NoSuchUnit')
         return dbus.ObjectPath(unit_paths[name])
 
-    @dbus.service.method(f'{SD}.Manager')
-    def Subscribe(self):
+    subscribers = set()  # like systemd: once per connection
+
+    @dbus.service.method(f'{SD}.Manager', sender_keyword='sender')
+    def Subscribe(self, sender=None):
+        if sender in self.subscribers:
+            raise dbus.DBusException('already subscribed', name=f'{SD}.AlreadySubscribed')
+        self.subscribers.add(sender)
         calls.append('systemd Subscribe')
 
-    @dbus.service.method(f'{SD}.Manager')
-    def Unsubscribe(self):
+    @dbus.service.method(f'{SD}.Manager', sender_keyword='sender')
+    def Unsubscribe(self, sender=None):
+        self.subscribers.discard(sender)
         calls.append('systemd Unsubscribe')
 
     @dbus.service.signal(f'{SD}.Manager', signature='so')

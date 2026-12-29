@@ -57,6 +57,7 @@ export class Reminders extends Card {
             this._list.add_child(row);
         }
         this.actor.accessible_name = `Reminders, ${events.length} to come today`;
+        cancel(this._timer); // requestRange() can say 'changed' at once, so this ran once more inside itself
         if (this.seen)
             this._timer = after(60000 - (Date.now() % 60000) + 20, () => this._render());
     }

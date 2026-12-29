@@ -101,7 +101,7 @@ export async function run() {
     player.set('Net art', 'x', 'https://example.org/a.png');
     await sleep(400);
     check('media: no artwork from the network', !(function find(a) { return a.gicon instanceof Gio.FileIcon || a.get_children().some(find); })(card('media').actor));
-    const [, play, next] = rows().find(r => r.visible).get_children().slice(1);
+    const [, play, next] = rows().find(r => r.visible).get_children()[1].get_children(); // one player: buttons below
     await shot(`${prefix}-media`);
     await pointer.move(...pointer.center(play)); // the first press of a new virtual mouse does not arrive
     await pointer.click(...pointer.center(play));
@@ -172,8 +172,11 @@ export async function run() {
     const ranged = () => mockCalls().some(c => c.startsWith('calendar SetTimeRange'));
     check('reminders: asks the calendar service for today', await until(ranged, 5000));
     check('reminders: none yet', texts(reminders.actor).some(t => /Nothing more today/.test(t)), texts(reminders.actor));
-    call('Event', '(ssxx)', ['s\ne1\n', 'Dentist <b>now</b> & more', now + 3600, now + 7200]);
-    call('Event', '(ssxx)', ['s\ne2\n', 'Long '.repeat(80), now + 4000, now + 5000]);
+    // coming events must still be today, however late the test runs
+    const left = new Date().setHours(24, 0, 0, 0) / 1000 - now;
+    const later = f => now + Math.floor(left * f);
+    call('Event', '(ssxx)', ['s\ne1\n', 'Dentist <b>now</b> & more', later(0.3), later(0.5)]);
+    call('Event', '(ssxx)', ['s\ne2\n', 'Long '.repeat(80), later(0.6), later(0.7)]);
     call('Event', '(ssxx)', ['s\ne3\n', 'Already over', now - 7200, now - 3600]);
     check('reminders: coming events, plain text, long ones cut', await until(() => texts(reminders.actor).some(t => t.startsWith('Dentist <b>now</b>')), 5000) &&
         texts(reminders.actor).every(t => t.length <= 120) && !texts(reminders.actor).includes('Already over'), texts(reminders.actor));
@@ -217,5 +220,18 @@ export async function run() {
     check('services: not seen: no timer, no look', !services._timer && !services._look);
     services.setSeen(true);
     await shot(`${prefix}-data`);
+
+    // the connection is the Shell's: someone else on it may have subscribed already
+    const unsubscribed = () => mockCalls().filter(c => c === 'systemd Unsubscribe').length;
+    w._settings.set_strv('units', []);
+    check('services: our own subscription is given back', await until(() => unsubscribed() === 1, 5000), mockCalls());
+    Gio.DBus.session.call_sync('org.freedesktop.systemd1', '/org/freedesktop/systemd1', 'org.freedesktop.systemd1.Manager',
+        'Subscribe', null, null, Gio.DBusCallFlags.NONE, -1, null);
+    w._settings.set_strv('units', ['mock.service']);
+    check('services: already subscribed is fine', await until(() => texts(card('services').actor).includes('running'), 5000),
+        texts(card('services').actor));
+    w._settings.set_strv('units', []);
+    await sleep(1000);
+    check('services: a subscription that was not ours stays', unsubscribed() === 1, mockCalls());
     log('done');
 }

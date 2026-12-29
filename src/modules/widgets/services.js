@@ -20,6 +20,36 @@ const dbus = () => Gio.DBus.session;
 const call = (path, iface, method, args, cancellable) => dbus().call(
     SD, path, iface, method, args, null, Gio.DBusCallFlags.NO_AUTO_START, 2000, cancellable);
 
+// One subscription for all cards. systemd counts per connection, and this one is shared with the Shell and other
+// extensions: "already subscribed" is fine, and then it is not ours to undo.
+let users = 0;
+let subscription = null; // resolves to whether the subscription is ours
+
+const manager = method => call('/org/freedesktop/systemd1', `${SD}.Manager`, method, null, null);
+
+function subscribe() {
+    users++;
+    subscription ??= manager('Subscribe').then(() => true, e => {
+        if (Gio.DBusError.get_remote_error(e) === `${SD}.AlreadySubscribed`)
+            return false;
+        subscription = null; // try again next time
+        throw e;
+    });
+    return subscription;
+}
+
+// Looks at the answer before it decides: a card is often replaced by another while Subscribe is still on its way.
+function unsubscribe() {
+    users--;
+    subscription?.then(ours => {
+        if (users || !subscription)
+            return;
+        subscription = null;
+        if (ours)
+            manager('Unsubscribe').catch(() => {});
+    }, () => {});
+}
+
 export class Services extends Card {
     constructor(size, {units, ports}) {
         super('services', size);
@@ -64,15 +94,9 @@ export class Services extends Card {
     async _watch() {
         const bus = dbus();
         try {
-            // without it no unit signals come. The count is per connection, and this one is shared with the Shell and
-            // other extensions: "already subscribed" is fine, and then it is not ours to undo
-            try {
-                await call('/org/freedesktop/systemd1', `${SD}.Manager`, 'Subscribe', null, this._cancel);
-                this._subscribed = true;
-            } catch (e) {
-                if (Gio.DBusError.get_remote_error(e) !== `${SD}.AlreadySubscribed`)
-                    throw e;
-            }
+            await subscribe(); // without it no unit signals come
+            if (this._cancel.is_cancelled())
+                return;
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitNew', '/org/freedesktop/systemd1', null,
                 Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, args) => this._attach(...args.deepUnpack())));
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitRemoved', '/org/freedesktop/systemd1', null,
@@ -167,8 +191,8 @@ export class Services extends Card {
         this._cancel.cancel();
         this._subs.forEach(id => dbus().signal_unsubscribe(id));
         this._subs = [];
-        if (this._subscribed)
-            call('/org/freedesktop/systemd1', `${SD}.Manager`, 'Unsubscribe', null, null).catch(() => {});
+        if (this._units.length)
+            unsubscribe();
         super.destroy();
     }
 }
