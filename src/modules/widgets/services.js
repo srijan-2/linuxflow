@@ -64,8 +64,15 @@ export class Services extends Card {
     async _watch() {
         const bus = dbus();
         try {
-            await call('/org/freedesktop/systemd1', `${SD}.Manager`, 'Subscribe', null, this._cancel); // without it no unit signals come
-            this._subscribed = true;
+            // without it no unit signals come. The count is per connection, and this one is shared with the Shell and
+            // other extensions: "already subscribed" is fine, and then it is not ours to undo
+            try {
+                await call('/org/freedesktop/systemd1', `${SD}.Manager`, 'Subscribe', null, this._cancel);
+                this._subscribed = true;
+            } catch (e) {
+                if (Gio.DBusError.get_remote_error(e) !== `${SD}.AlreadySubscribed`)
+                    throw e;
+            }
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitNew', '/org/freedesktop/systemd1', null,
                 Gio.DBusSignalFlags.NONE, (_c, _s, _p, _i, _n, args) => this._attach(...args.deepUnpack())));
             this._subs.push(bus.signal_subscribe(SD, `${SD}.Manager`, 'UnitRemoved', '/org/freedesktop/systemd1', null,

@@ -7,7 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {CELL, KINDS, place, resize, sizeOf} from './logic.js';
+import {KINDS, place, resize, sizeOf} from './logic.js';
 
 const ARROWS = {
     [Clutter.KEY_Left]: [-1, 0], [Clutter.KEY_Right]: [1, 0], [Clutter.KEY_Up]: [0, -1], [Clutter.KEY_Down]: [0, 1],
@@ -37,7 +37,7 @@ export class Edit {
 
     start(done) {
         const w = this._w;
-        const {monitor, gx, gy, cols, rows} = w.geometry;
+        const {monitor, gx, gy, cols, rows, cell} = w.geometry;
         this._done = done;
         this._shield = new St.Widget({name: 'spaces-widgets-edit', reactive: true, width: global.stage.width, height: global.stage.height});
         Main.layoutManager.uiGroup.add_child(this._shield);
@@ -49,8 +49,8 @@ export class Edit {
         const veil = new St.Widget({style_class: 'sp-surface-low sp-widget-veil', opacity: 120,
             x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height});
         this._shield.add_child(veil);
-        const lines = new St.DrawingArea({style_class: 'sp-soft', x: gx, y: gy, width: cols * CELL, height: rows * CELL});
-        lines.connect('repaint', area => this._lines(area, cols, rows));
+        const lines = new St.DrawingArea({style_class: 'sp-soft', x: gx, y: gy, width: cols * cell, height: rows * cell});
+        lines.connect('repaint', area => this._lines(area, cols, rows, cell));
         w.theme.connectObject('changed', () => lines.queue_repaint(), this);
         this._shield.add_child(lines);
         this._lines_ = lines;
@@ -88,18 +88,18 @@ export class Edit {
         this._done = null;
     }
 
-    _lines(area, cols, rows) {
+    _lines(area, cols, rows, cell) {
         const cr = area.get_context();
         const c = area.get_theme_node().get_foreground_color();
         cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, 0.3);
         cr.setLineWidth(1);
         for (let i = 0; i <= cols; i++) {
-            cr.moveTo(i * CELL + 0.5, 0);
-            cr.lineTo(i * CELL + 0.5, rows * CELL);
+            cr.moveTo(i * cell + 0.5, 0);
+            cr.lineTo(i * cell + 0.5, rows * cell);
         }
         for (let j = 0; j <= rows; j++) {
-            cr.moveTo(0, j * CELL + 0.5);
-            cr.lineTo(cols * CELL, j * CELL + 0.5);
+            cr.moveTo(0, j * cell + 0.5);
+            cr.lineTo(cols * cell, j * cell + 0.5);
         }
         cr.stroke();
         cr.$dispose();
@@ -165,7 +165,7 @@ export class Edit {
         tool('Make smaller', 'list-remove-symbolic', k => sizes(k).length > 1, () => this._size(kind, -1));
         tool('Make larger', 'list-add-symbolic', k => sizes(k).length > 1, () => this._size(kind, 1));
         tool('Remove', 'window-close-symbolic', () => true, () => this._remove(kind));
-        tools.translation_y = -36; // hangs above the widget, so it never covers what the widget says
+        tools.translation_y = -36 * this._w.geometry.k; // hangs above the widget, so it never covers what the widget says
         handle._tools = tools;
         handle.add_child(tools);
         handle.connect('button-press-event', (_a, event) => {
@@ -242,8 +242,8 @@ export class Edit {
         const d = this._drag;
         this._drag = null;
         if (d.moved) {
-            const {gx, gy, cols, rows} = this._w.geometry;
-            const col = Math.round((d.handle.x - gx) / CELL), row = Math.round((d.handle.y - gy) / CELL);
+            const {gx, gy, cols, rows, cell} = this._w.geometry;
+            const col = Math.round((d.handle.x - gx) / cell), row = Math.round((d.handle.y - gy) / cell);
             if (!this._apply(place(this._w.wanted(), d.kind, col, row, cols, rows), 'No room there'))
                 this._w.layout(true); // back where it was
             else

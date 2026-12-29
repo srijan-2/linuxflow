@@ -6,6 +6,7 @@
 #   MODULES=dock,motion        optional Spaces modules to switch on ("none" by default)
 #   EXTRA=uuid,uuid            installed extensions to copy in   DCONF=file  their settings
 #   SPIKE_HOME=dir             keep the home between runs, to stand in for logging in again
+#   GLASS=1                    for tests that can also run with the Glass module
 #   LOG=file  OUT=dir  MODE=ubuntu  KILL=240 (seconds)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +30,13 @@ done
 if [ -n "${SPIKE_HOME:-}" ]; then T=$SPIKE_HOME; else T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fi
 mkdir -p -m 700 "$T/run"
 mkdir -p "$T/Desktop" # the desktop icons extension of MODE=ubuntu wants one
+# Services no test needs. They would hold a third of a nested Shell's inotify instances, and a user has only 128 for
+# all programs, the real session included.
+mkdir -p "$T/data/dbus-1/services"
+for file in /usr/share/dbus-1/services/org.gnome.evolution.dataserver.* /usr/share/dbus-1/services/org.gnome.OnlineAccounts.service \
+    /usr/share/dbus-1/services/org.gnome.Identity.service /usr/share/dbus-1/services/org.gtk.vfs.*VolumeMonitor.service; do
+    [ ! -e "$file" ] || printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$(basename "$file" .service)" >"$T/data/dbus-1/services/$(basename "$file")"
+done
 extensions="$T/data/gnome-shell/extensions"
 mkdir -p "$extensions/runner@spikes" && cp "$here"/runner/* "$extensions/runner@spikes/"
 rm -rf "$extensions"/spaces*
@@ -43,7 +51,7 @@ monitors=
 for size in $(echo "${SIZE:-1920x1080}" | tr ',' ' '); do monitors="$monitors --virtual-monitor $size"; done
 
 env -i PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 HOME="$T" SPIKE="$test" OUT="$out" SIZE="${SIZE:-1920x1080}" \
-  EXTRA="${EXTRA:-}" MODULES="${MODULES:-}" MODE="${MODE:-}" MONITORS="$monitors" KILL="${KILL:-240}" MOCKS="$here/mocks.py" \
+  EXTRA="${EXTRA:-}" MODULES="${MODULES:-}" MODE="${MODE:-}" GLASS="${GLASS:-}" MONITORS="$monitors" KILL="${KILL:-240}" MOCKS="$here/mocks.py" \
   XDG_CONFIG_HOME="$T/config" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" XDG_STATE_HOME="$T/state" \
   XDG_RUNTIME_DIR="$T/run" XDG_DATA_DIRS=/usr/local/share:/usr/share \
   XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_ID=mock GIO_USE_VFS=local NO_AT_BRIDGE=1 \

@@ -4,6 +4,7 @@
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+
 import {CELL, GAP, KINDS} from './logic.js';
 
 export const timers = new Set(); // every timer any widget has right now
@@ -29,7 +30,10 @@ export function cancel(timer) {
     timer.id = 0;
 }
 
-export const PADDING = 12; // px, inside a widget: .sp-widget in stylesheet.css
+export const PADDING = 12; // logical px, inside a widget: .sp-widget in stylesheet.css
+
+// Sizes written in JS are real pixels, but CSS is scaled by the theme: multiply ours by this
+export const scale = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
 export class Card {
     // theme: for the blur behind. Subclasses fill this.actor and implement start() and stop().
@@ -38,12 +42,13 @@ export class Card {
         this.size = size;
         this.seen = false;
         const [w, h] = KINDS[kind].sizes[size];
-        this.inner = [w * CELL - GAP - 2 * PADDING - 2, h * CELL - GAP - 2 * PADDING - 2];
+        this.scale = scale();
+        this.inner = [w * CELL - GAP - 2 * PADDING - 2, h * CELL - GAP - 2 * PADDING - 2].map(v => v * this.scale);
         this.actor = new St.BoxLayout({
             style_class: `sp-surface sp-widget sp-widget-${kind}`, vertical: true, visible: false,
             accessible_name: KINDS[kind].title,
         });
-        this.actor.set_size(w * CELL - GAP, h * CELL - GAP);
+        this.actor.set_size((w * CELL - GAP) * this.scale, (h * CELL - GAP) * this.scale);
         this._backdrop = theme?.backdrop(this.actor);
     }
 

@@ -13,6 +13,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -20,6 +21,7 @@ import {BackgroundMenu} from 'resource:///org/gnome/shell/ui/backgroundMenu.js';
 
 import {CELL, GAP, grid, KINDS, PAD, parseLayout, ports, resolve, serialize, sizeOf, units} from './widgets/logic.js';
 import {Battery} from './widgets/battery.js';
+import {scale} from './widgets/card.js';
 import {Calendar, Clock} from './widgets/clock.js';
 import {Edit} from './widgets/edit.js';
 import {Media} from './widgets/media.js';
@@ -71,6 +73,12 @@ export class Widgets {
             'changed::fade', () => this._queue(),
             'changed::edit-request', () => this._request(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this.layout(), this);
+        // cards are sized in pixels: another scale means new cards
+        St.ThemeContext.get_for_stage(global.stage).connectObject('notify::scale-factor', () => {
+            this.cards.forEach(card => card.destroy());
+            this.cards.clear();
+            this._reload();
+        }, this);
         global.display.connectObject(
             'window-created', (_d, window) => this._follow(window),
             'restacked', () => this._queue(),
@@ -99,6 +107,7 @@ export class Widgets {
         this._idle = 0;
         Main.layoutManager._backgroundGroup?.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         global.display.disconnectObject(this);
         global.workspace_manager.disconnectObject(this);
         Main.overview.disconnectObject(this);
@@ -175,10 +184,13 @@ export class Widgets {
             return;
         }
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
-        const {cols, rows} = grid(area.width, area.height);
-        const gx = area.x + PAD + Math.floor((area.width - 2 * PAD - cols * CELL) / 2);
-        const gy = area.y + PAD + Math.floor((area.height - 2 * PAD - rows * CELL) / 2);
-        this.geometry = {monitor, gx, gy, cols, rows};
+        const k = scale(); // the grid is in logical pixels, the stage in real ones
+        const {cols, rows} = grid(area.width / k, area.height / k);
+        const gx = area.x + (PAD + Math.floor((area.width / k - 2 * PAD - cols * CELL) / 2)) * k;
+        const gy = area.y + (PAD + Math.floor((area.height / k - 2 * PAD - rows * CELL) / 2)) * k;
+        const cell = CELL * k;
+        this.geometry = {monitor, gx, gy, cols, rows, cell, k};
+        const cellPx = CELL * k;
         const cells = resolve(this.wanted().filter(e => this.cards.has(e.kind)), cols, rows);
         for (const [kind, card] of this.cards) {
             const cell = cells.get(kind) ?? null;
@@ -186,7 +198,7 @@ export class Widgets {
             card.cell = cell;
             if (!cell)
                 continue;
-            card.target = {x: gx + cell.col * CELL + GAP / 2, y: gy + cell.row * CELL + GAP / 2};
+            card.target = {x: gx + cell.col * cellPx + GAP / 2 * k, y: gy + cell.row * cellPx + GAP / 2 * k};
             card.rect = {x: card.target.x, y: card.target.y, width: card.actor.width, height: card.actor.height};
             if (animate && card.seen)
                 card.actor.ease({...card.target, duration: TIME.normal, mode: CURVE.move});

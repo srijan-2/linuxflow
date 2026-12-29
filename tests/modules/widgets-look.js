@@ -2,6 +2,7 @@
 // Screenshots go to tests/out/widgets-look-*.png and must be looked at.
 // run: GLASS=0 SIZE=1920x1080
 // run: GLASS=0 SIZE=1280x720
+// run: GLASS=0 SIZE=3840x2160
 // run: GLASS=1 SIZE=1920x1080
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
