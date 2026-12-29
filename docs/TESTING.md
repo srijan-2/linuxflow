@@ -75,3 +75,10 @@ smoothness needs eyes on the real screen.
 
 Real touchpad gestures, real lock and unlock, logout, reboot, real external monitors, Wi-Fi and Bluetooth hardware,
 judging motion by eye. These are in [checklist.md](checklist.md).
+
+## Messages that are GNOME's own
+
+Seen in stock GNOME Shell 46.0 without Spaces, so a test must not provoke them by chance:
+
+- `TypeError: record is undefined` in `workspaceAnimation.js` when a window appears while workspaces slide.
+- One painted frame each time the minute changes, also with the screen off.

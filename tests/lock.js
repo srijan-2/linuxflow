@@ -186,6 +186,7 @@ export async function run({openWindow, windows}) {
     power(3);
     check('no clock runs while the screen is off', await until(() => !face()._wall));
     await sleep(500);
+    await until(() => GLib.DateTime.new_now_local().get_second() < 50, 15000); // GNOME alone paints once when the minute changes
     let frames = 0;
     const paint = global.stage.connect('after-paint', () => frames++);
     await sleep(5000);

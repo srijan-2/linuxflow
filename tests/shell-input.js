@@ -28,7 +28,7 @@ export async function run({Main, Shell, Gio, GLib, sleep, log, openWindow, windo
     for (const id of extra)
         await enable(id);
     ['a', 'b'].forEach(openWindow);
-    for (let i = 0; i < 200 && windows().length < 2; i++)
+    for (let i = 0; i < 200 && windows().filter(w => w.get_compositor_private()?.mapped).length < 2; i++)
         await sleep(100);
     await sleep(500);
     await enable(uuid);
