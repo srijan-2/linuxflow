@@ -30,6 +30,13 @@ done
 if [ -n "${SPIKE_HOME:-}" ]; then T=$SPIKE_HOME; else T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fi
 mkdir -p -m 700 "$T/run"
 mkdir -p "$T/Desktop" # the desktop icons extension of MODE=ubuntu wants one
+# Services no test needs. They would hold a third of a nested Shell's inotify instances, and a user has only 128 for
+# all programs, the real session included.
+mkdir -p "$T/data/dbus-1/services"
+for file in /usr/share/dbus-1/services/org.gnome.evolution.dataserver.* /usr/share/dbus-1/services/org.gnome.OnlineAccounts.service \
+    /usr/share/dbus-1/services/org.gnome.Identity.service /usr/share/dbus-1/services/org.gtk.vfs.*VolumeMonitor.service; do
+    [ ! -e "$file" ] || printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$(basename "$file" .service)" >"$T/data/dbus-1/services/$(basename "$file")"
+done
 extensions="$T/data/gnome-shell/extensions"
 mkdir -p "$extensions/runner@spikes" && cp "$here"/runner/* "$extensions/runner@spikes/"
 rm -rf "$extensions"/spaces*
