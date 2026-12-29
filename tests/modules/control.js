@@ -136,11 +136,12 @@ export async function run({openWindow, windows}) {
     settings.set_boolean('focus-dim', true);
     openWindow('one');
     openWindow('two');
-    await until(() => windows().length >= 2, 10000);
+    await until(() => windows().length >= 2 && windows().every(w => w.get_frame_rect().width), 10000);
     await sleep(1200);
     const [a, b] = windows();
     a.activate(global.get_current_time());
-    await sleep(600);
+    await until(() => global.display.focus_window === a);
+    await sleep(300);
     const dimmed = w => !!w.get_compositor_private().get_effect('sp-focus-dim');
     check('the window in use is clear, the other is dimmed', !dimmed(a) && dimmed(b), `${dimmed(a)} ${dimmed(b)}`);
     await shot(`${prefix}-focus-dim`);

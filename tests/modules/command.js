@@ -563,10 +563,13 @@ new GLib.MainLoop(null, false).run();`);
             await clipboardText() === 's3cret-value' && !ctx.module._env.history.entries.length, ctx.module._env.history.entries.length);
     }
     hist = ctx.module._env.history;
-    launcher.spawnv(['gjs', '-m', copier, 'plain']);
+    const plain = launcher.spawnv(['gjs', '-m', copier, 'plain']);
     check('what an app copies next is', await until(() => hist.entries.join() === 'plain-copy', 5000), hist.entries.length);
+    plain.force_exit(); // two of them would compete for the focus, which an app needs to copy
+    await sleep(500);
     launcher.spawnv(['gjs', '-m', copier, 'secret']);
-    await sleep(3000);
+    check('then a secret again', await until(() => St.Clipboard.get_default().get_mimetypes(St.ClipboardType.CLIPBOARD)
+        .includes('x-kde-passwordManagerHint'), 5000));
     // the clipboard changes hands while the text of the first copy is still on its way
     const before = hist.entries.length;
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'first');
@@ -706,7 +709,9 @@ async function lifecycle() {
     await alive('throwing key');
 
     // 20 times on and off, also in the middle of the enter animation
-    const state = () => [Main.uiGroup.get_n_children(), Main.layoutManager.modalDialogGroup.get_n_children(), St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().length].join();
+    // without GNOME's own labels, one for each app in its dash
+    const children = () => Main.uiGroup.get_children().filter(a => !a.has_style_class_name?.('dash-label'));
+    const state = () => [children().length, Main.layoutManager.modalDialogGroup.get_n_children(), St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().length].join();
     settings.set_boolean('module-command', false);
     await sleep(300);
     const clean = state();
