@@ -437,7 +437,7 @@ async function preferences() {
         await sleep(800);
     };
     const all = () => session.profiles().map(p => p.name).join();
-    await click(380, 23);
+    await click(320, 23); // the Profiles tab, the middle one of three
     await shot('profiles-prefs');
 
     await choose(0, 0);

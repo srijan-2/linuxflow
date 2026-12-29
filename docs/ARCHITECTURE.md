@@ -29,6 +29,7 @@ export class Dock {
     constructor(context) {}  // stores references only, nothing visible, nothing connected
     enable() {}              // may throw; the manager then calls disable() and carries on without it
     disable() {}             // must cope with a half-finished enable(), and leave no trace
+    static giveBack(context) {} // only if it changes something outside Spaces that outlives it, see below
 }
 ```
 
@@ -38,6 +39,9 @@ export class Dock {
 - `context`: `extension`, `settings(name)`, `theme`, `workspaces`, `session`, `indicator`, `shelf`, `module(name)`
   (another running module or null; never assume it is there).
 - **`disable()` runs on every screen lock.** It must not undo the user's choices, only this module's traces.
+- A module that changes a setting of GNOME (another dock off, Do Not Disturb on) writes down what was before, syncs, and
+  only then changes it. The code that puts it back uses Gio only, and is called from three places: the module itself,
+  `static giveBack(context)` (after a crash or a failed start) and `src/restore.js` (uninstall without a Shell).
 - Everything a module connects, it connects with `connectObject(..., this)` or stores, so `disable()` can undo it.
   Timers are stored and removed. Overrides go through `InjectionManager`. Actors are destroyed.
 - Private Shell API is allowed only where nothing public exists. Check that it is there before patching, fall back to
@@ -93,6 +97,15 @@ screen because that code is not enabled. It gets copies of the few files it shar
 | `modules/motion/{wm,windows,minimise}.js` | `Main.wm` effect sets (`_mapping`, `_minimizing`, …), `_<effect>WindowDone`, `_shouldAnimateActor`, `skipNextEffect`, `__animationInfo`; GNOME's own signal handler is blocked while ours is connected | GNOME binds its handlers when it starts, so overriding the methods changes nothing |
 | `modules/motion/workspaces.js` | `WorkspaceAnimationController._prepareWorkspaceSwitch`, `animateSwitch`, `_switchData`, `_workspaceGroups`, the overview's `_stateAdjustment` | depth is added to GNOME's own switch, so gestures stay in step |
 | `modules/motion/popups.js` | `BoxPointer.ease`, `_arrowOrigin`, `_arrowSide`, `messageTray._bannerBin` | menus grow from what they belong to |
+| `modules/dock.js` `dock/rivals.js` | `extensionManager.lookup()`; writes GNOME's `enabled-extensions` and `disabled-extensions` when the user asks for it | never two docks; exactly that is undone |
+| `modules/dock/bar.js` | `layoutManager.addChrome`, `ctrlAltTabManager.addGroup`, `AppMenu`, `AppFavorites`, `DND` | GNOME's own menu, favourites and dragging |
+| `modules/dock/badges.js` | owns the bus name `com.canonical.Unity` | apps report badges only while somebody owns it |
+| `modules/command/{command,search,sources}.js` | `remoteSearch.loadRemoteSearchProviders`, `systemActions`, `layoutManager.modalDialogGroup`, `animationUtils.ensureActorVisibleInScrollView` | GNOME's own search providers and power actions |
+| `modules/command/clipboard.js` | `Meta.Selection` `owner-changed`, `Meta.SelectionSourceMemory` | St.Clipboard has no signal; Mutter offers a secret again, unmarked, when its app quits |
+| `modules/control/devices.js` | `quickSettings._volumeOutput`, `._volumeInput`, their `_output`, `_input`, `_deviceItems`; the items' `_ornament`, `_icon`, `label` | there is no public list of sound devices |
+| `modules/control/notifications.js` | `dateMenu._messageList`, `_notificationSection._list`, `_addSection`, `_clearButton`; `Message._header`, `_updateExpandButton`; `moveMessage` override | grouping in GNOME's own list |
+| `modules/control/media.js` | `MprisPlayer._close()` | nothing else lets go of its proxies |
+| `modules/control/osd.js` | own `show` and `hideAll` on `Main.osdWindowManager`, removed with `delete` | Glass overrides the prototype's; both must come and go in any order |
 | `ui/theme.js` | style class `osd-monitor-label`; `global.window_group.set_size()` while blur is on | GNOME 46 has no accent colour setting; a clone of an actor without a size is empty |
 
 Do not use `Clutter.DeformEffect` or any other per-vertex callback in JS: it hung the Shell during garbage collection in a

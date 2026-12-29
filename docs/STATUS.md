@@ -15,9 +15,9 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Profiles (K) | main | merged |
 | Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
-| Dock, Command, Control, Tiling, Monitors | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
+| Command (H), Dock (F), Control (I) | main | merged |
+| Tiling, Monitors, Widgets | `.claude/worktrees/<name>`, branch `module/<name>` | implementing |
 | Lock (D6-D10): packaging and lifecycle test only | main | implementing |
-| Widgets | | pending, waits for Control's media code |
 | Reviews: security, performance, visual, regression | | pending |
 | Installer for two extensions, README, package | | pending |
 
@@ -35,7 +35,6 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
 | A1-A10 core | verified | `workspaces.js` `shelf.js` `indicator.js` `extension.js` | nested: `shell-*.js`; hardware: works after enabling, new Chrome windows open per workspace (the user, 2026-12-25) | hardware checklist open; Spotify one-window behaviour not confirmed in real use |
-
 | A11 recent workspace | verified | `modules/flow/recent.js` | nested `flow-switch.js` | shortcuts of Flow ship unset; the page suggests keys |
 | A12 drag across the edge | verified | `modules/flow/edge.js` | nested `flow-edge.js`, virtual mouse, also with Tiling Assistant | real touchpad and mouse open |
 | A13 app overview | verified | `modules/flow/appOverview.js` | nested `flow-apps.js`; 12 windows: median 2-3 ms a frame, single frames to 26 ms | its filter does not take input methods |
@@ -80,6 +79,44 @@ v0.1.0 as handed over: 323 checks, all passed, 9 min 50 s, i7-1065G7. Installed 
 | E4 wallpaper accent | verified | `modules/glass/{colors,wallpaper}.js` | nested and `glass.test.js` | 80 MB limit and separate light/dark pictures untested |
 | E5 large text, small screen | verified | | nested 1.5 text at 1280x720 | dark only |
 | E6 consistent components | verified | `ui/tokens.js` | nested, component sheet looked at in three variants | |
+
+### F · Dock
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| F1 one dock | verified | `modules/dock.js` `dock/rivals.js` | nested with Ubuntu Dock and Dash to Panel; uninstall without a Shell gives the other dock back | Dash to Dock handled, not run |
+| F2 icons grow | verified | `dock/bar.js` `dock/logic.js` | nested, filmed; 8 icons 1.53 / 2.45 ms a frame, 28 icons with blur 4.21 / 7.40 ms | feel on a real touchpad open |
+| F3 launch, running, active | verified | `dock/item.js` | nested, filmed | |
+| F4 badges | verified | `dock/badges.js` | nested with a fake sender | lost at a screen lock until the app reports again; the urgent hop was not filmed |
+| F5 previews | verified | `dock/previews.js` | nested | |
+| F6 auto-hide | verified | `dock/surroundings.js` | nested, virtual mouse | pens and virtual machines cannot push the edge, Ctrl+Alt+Tab works |
+| F7 workspace-aware | verified | `dock/bar.js` | nested | |
+| F8 pin, reorder, menu, assign | partial | `dock/bar.js` | nested | files cannot be dropped on icons; unpinning is in the menu only |
+| F9 position, size, keyboard | verified | `dock/bar.js` | nested, three edges, up to 28 icons | primary monitor only; more than about 60 icons do not fit; no long press for touch |
+
+### H · Command
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| H1 opens at once | verified | `modules/command.js` `command/palette.js` | nested; shortcut to first frame 44 to 53 ms | |
+| H2 apps, windows, workspaces, profiles, actions | verified | `command/{sources,rank}.js` | nested and `command.test.js` | 24 ms of work per key with 140 apps, other tests running |
+| H3 files, settings | verified | `command/search.js` | nested with a fake search provider | real providers open |
+| H4 calculator | verified | `command/calc.js` | offline and nested | |
+| H5 clipboard history (off) | verified | `command/clipboard.js` | nested with a real client that marks a secret, also after it quits | an app that does not mark its secrets is not recognised |
+| H6 own commands | verified | `command/commands.js` `prefs/command.js` | nested; argument lists, no shell | |
+| H7 confirmation | verified | `command/palette.js` | nested | |
+
+### I · Control
+
+| ID | State | Files | Evidence | Limits, remaining |
+|---|---|---|---|---|
+| I1 quick settings | verified | | GNOME's own, nothing replaced | |
+| I2 focus mode | verified | `control/{focus,quiet}.js` | nested: timer, lock, logout, crash, switched off, the user's own change | real suspend open; dims windows, hides nothing else |
+| I3 battery | verified | `control/battery.js` | nested with a fake battery | the real one open |
+| I4 media | partial | `control/media.js` | nested with fake players | no progress bar |
+| I5 on-screen displays | verified | `control/osd.js` | nested, two monitors, with and without Glass | |
+| I6 notifications | verified | `control/notifications.js` | nested | a group opens without motion |
+| I7 audio devices | partial | `control/devices.js` | nested with stand-in menu items | never run against real sound devices |
 
 ### K · Profiles
 
