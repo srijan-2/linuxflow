@@ -16,10 +16,10 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Glass (E), Flow (A11-A18), Motion (C) | main | merged |
 | Depth desktop part (D1-D5) | main | merged |
 | Command (H), Dock (F), Control (I), Tiling (G), Monitors (B), Lock (D6-D10) | main | merged |
-| Widgets (J) | next | merged, review pending |
+| Widgets (J) | main | merged |
 | Reviews: security and bugs of everything up to Control | main | done, findings fixed |
-| Reviews: Tiling, Monitors, Lock | main | done, findings fixed |
-| Reviews: Widgets; performance; visual | | pending |
+| Reviews: Tiling, Monitors, Lock, Widgets | main | done, findings fixed |
+| Performance | | pending |
 | Installer for two extensions, README, package | main | done |
 
 Merge order: Glass → Flow → Motion → Depth → Dock → Command → Control → Tiling → Widgets → Lock → Monitors. After each
@@ -153,12 +153,12 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 
 | ID | State | Files | Evidence | Limits, remaining |
 |---|---|---|---|---|
-| J1 clock, calendar, battery, media, system | integrated | `modules/widgets.js` `widgets/{clock,battery,media,system}.js` | nested with mocks | long lines are cut at large text; no blur behind a widget |
-| J2 weather (off) | partial | `widgets/weather.js` | nested with a fake client | GNOME's real weather service never asked |
-| J3 reminders | integrated | `widgets/reminders.js` | nested with a mock calendar service | another month open in GNOME's date menu may empty it for a while; a real calendar open |
-| J4 units and ports | integrated | `widgets/services.js` | nested with a mock systemd | looks only at the user's units and 127.0.0.1 |
-| J5 edit mode | integrated | `widgets/edit.js` | nested, mouse and keyboard, also at 1280x720 | |
-| J6 quiet | partial | `modules/widgets.js` | nested: no timer and no paint while nobody can see them | with desktop icons (ding) not tested: its window would probably take the clicks; scale 2 not tested |
+| J1 clock, calendar, battery, media, system | verified | `modules/widgets.js` `widgets/{clock,battery,media,system}.js` | nested with mocks | long lines are cut at large text; no blur behind a widget; after a suspend without a lock the time can be a minute old |
+| J2 weather (off) | partial | `widgets/weather.js` | nested with a fake client; the real one is that of GNOME's date menu | GNOME's real weather service never asked |
+| J3 reminders | verified | `widgets/reminders.js` | nested with a mock calendar service | another month open in GNOME's date menu may empty it for a while; a real calendar open |
+| J4 units and ports | verified | `widgets/services.js` | nested with a mock systemd that behaves like the real one when a unit is read; its one question asked once of the real one by hand | looks only at the user's units and 127.0.0.1; not run against a real unit that comes and goes |
+| J5 edit mode | verified | `widgets/edit.js` | nested, mouse and keyboard, also at 1280x720, ended in the middle of a drag, and with its screen unplugged | no dragging by touch |
+| J6 quiet | partial | `modules/widgets.js` | nested: no timer and no paint while nobody can see them; news from battery, players, calendar and units is still taken in | with desktop icons (ding) not tested: its window would probably take the clicks; scale 2 not tested |
 
 ### K · Profiles
 

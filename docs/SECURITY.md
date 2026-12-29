@@ -32,6 +32,7 @@ Each by someone who had not written the code. What was found is fixed unless it 
 | Everything up to Control | none that exposed the session; fixes in 9d07104, cfc369d, c1e60db. Left: Glass reads the user's own wallpaper without a limit on its pixels |
 | Tiling, Monitors | unplugging a monitor with tiles ended the Shell, and with it the session (ba04e48) |
 | Lock | a media player with about 20 new titles a second hung the locked Shell for good: nothing was shown, but only another terminal or the power button helped. `tests/lock-hostile.js` repeats it with 200 |
+| Widgets | watching a systemd unit that is not running could end in an endless loop of the Shell and systemd: reading a unit loads it, which is news about it. Now it is never read (`widgets-data.js`). Left: switched off within moments of switching on, GNOME's calendar code complains in the log |
 
 Not reviewed or tried: the real GDM, fingerprint, suspend, switching users, the on-screen keyboard, hostile picture
 decoders, real browsers as players.
