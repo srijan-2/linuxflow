@@ -268,10 +268,14 @@ export class Palette {
         row._icon.visible = !row._own;
         if (row._own)
             row.insert_child_above(row._own, row._icon);
-        else if (item.icon && typeof item.icon !== 'string')
-            row._icon.gicon = item.icon;
-        else
-            row._icon.icon_name = item.icon || 'application-x-executable-symbolic';
+        else {
+            // a search provider's maker returns null for a result without an icon
+            const icon = typeof item.icon === 'function' ? null : item.icon;
+            if (icon && typeof icon !== 'string')
+                row._icon.gicon = icon;
+            else
+                row._icon.icon_name = icon || 'application-x-executable-symbolic';
+        }
         row._title.text = item.title;
         for (const [part, text] of [[row._subtitle, subtitle], [row._from, item.source]]) {
             part.text = text || '';

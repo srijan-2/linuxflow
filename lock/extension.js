@@ -3,6 +3,7 @@
 // It dresses GNOME's own lock screen and must never be the reason there is none: any error takes everything
 // of ours away again. The password prompt is GNOME's; nothing here looks at it or listens to its keys.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -37,11 +38,28 @@ export default class SpacesLock extends Extension {
             // GNOME's accessibility menu is on the lock screen, too
             guard.connect(St.Settings.get(), 'notify::high-contrast', again);
             guard.connect(new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}), 'changed::text-scaling-factor', again);
+            // another wallpaper while locked: from the start, once everything about it is set
+            const later = () => {
+                this._soon ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+                    this._soon = 0;
+                    again();
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            const wallpaper = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+            for (const key of ['picture-uri', 'picture-uri-dark', 'picture-options'])
+                guard.connect(wallpaper, `changed::${key}`, later);
+            guard.undo(() => {
+                this._soon && GLib.source_remove(this._soon);
+                this._soon = 0;
+            });
             this._face = new Face(guard, dialog, this.getSettings());
             return this._face.show();
         })();
     }
 
+    // Session mode "unlock-dialog": all this extension does is dress the lock screen, so it can only run there.
+    // It connects to no keyboard events.
     disable() {
         this._guard?.close();
         this._guard = this._face = null;

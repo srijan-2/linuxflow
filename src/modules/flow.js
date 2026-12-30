@@ -23,8 +23,8 @@ export class Flow {
     enable() {
         const {workspaces} = this._context;
         const settings = this._settings = this._context.settings('flow');
-        this._toast = new Toast();
-        this._overview = new AppOverview(workspaces);
+        this._toast = new Toast(this._context.theme);
+        this._overview = new AppOverview(workspaces, this._context.theme);
         this._recent = new Recent();
         this._recent.enable();
 

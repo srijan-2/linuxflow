@@ -1,4 +1,5 @@
 // gjs -m tests/tokens.test.js
+import {held, LIMIT} from '../src/ui/material.js';
 import {contrast, legible, parseColor, stylesheet, tokens} from '../src/ui/tokens.js';
 
 const check = (name, ok) => {
@@ -23,6 +24,19 @@ for (const dark of [true, false]) {
         check(`${label}: text on the accent is readable`, all.every(t => contrast(t.onAccent, t.accent) >= 4.5));
     }
 }
+// optical glass: whatever colour is behind, the shader leaves one that the ink stands out from
+const every = [0, 32, 64, 96, 128, 160, 192, 224, 255];
+const colours = every.flatMap(r => every.flatMap(g => every.map(b => [r, g, b])));
+for (const dark of [true, false]) {
+    const t = tokens({dark, blur: true});
+    check(`${dark ? 'dark' : 'light'} glass is optical`, t.optical && t.worst === LIMIT[dark ? 'dark' : 'light']);
+    check(`${dark ? 'dark' : 'light'} glass: ink over any colour is readable`,
+        colours.every(c => contrast(t.ink, held(c, t.base, dark)) >= 4.5));
+    check(`${dark ? 'dark' : 'light'} glass: a colour inside the limit is untouched`, held(t.base, t.base, dark) === t.base);
+}
+check('high contrast and no blur have no optical glass',
+    !tokens({blur: true, highContrast: true}).optical && !tokens({blur: false}).optical);
+check('glass surfaces are not painted over', stylesheet(tokens({blur: true})).includes('.sp-surface.sp-glassed'));
 check('a colour that is fine stays as it is', legible([53, 132, 228], [22, 25, 30]).join() === '53,132,228');
 check('bad colours are refused', (() => {
     try {

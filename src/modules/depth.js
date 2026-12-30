@@ -377,6 +377,7 @@ export class Depth {
         this._retired = this._retired.filter(background => {
             if (shown.has(background))
                 return true;
+            // nothing shows it any more; its texture would otherwise stay until the garbage collector runs
             background.run_dispose();
             return false;
         });

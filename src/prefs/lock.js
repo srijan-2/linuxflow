@@ -71,10 +71,34 @@ export function lockGroup(extensions, open) {
 export function fillLock(page, settings) {
     const clock = new Adw.PreferencesGroup({title: 'Clock'});
     page.add(clock);
+    const glass = new Adw.SwitchRow({title: 'Glass', subtitle: 'Digits and player card bend and light the picture'});
+    settings.bind('glass', glass, 'active', Gio.SettingsBindFlags.DEFAULT);
+    clock.add(glass);
     const style = new Adw.ComboRow({title: 'Style', model: Gtk.StringList.new(Object.values(STYLES))});
     style.selected = Object.keys(STYLES).indexOf(settings.get_string('clock-style'));
     style.connect('notify::selected', () => settings.set_string('clock-style', Object.keys(STYLES)[style.selected]));
     clock.add(style);
+    const choice = (group, key, title, names, subtitle = '') => {
+        const row = new Adw.ComboRow({title, subtitle, model: Gtk.StringList.new(Object.values(names))});
+        row.selected = Object.keys(names).indexOf(settings.get_string(key));
+        row.connect('notify::selected', () => settings.set_string(key, Object.keys(names)[row.selected]));
+        group.add(row);
+        return row;
+    };
+    const percent = (group, key, title, lower, upper, subtitle = 'Percent') => {
+        const row = new Adw.SpinRow({
+            title, subtitle, adjustment: new Gtk.Adjustment({lower, upper, step_increment: 5}),
+            value: settings.get_double(key) * 100,
+        });
+        row.connect('notify::value', () => settings.set_double(key, row.value / 100));
+        group.add(row);
+    };
+    choice(clock, 'clock-weight', 'Weight', {
+        style: 'The style’s own', Light: 'Light', Medium: 'Medium', 'Semi-Bold': 'Semi-bold', Bold: 'Bold', 'Ultra-Bold': 'Heavy',
+    });
+    choice(clock, 'clock-align', 'Side', {left: 'Left', center: 'Middle', right: 'Right'});
+    percent(clock, 'clock-position', 'Distance from the top', 0, 35, 'Percent of the screen; 0 leaves it to the style');
+    percent(clock, 'clock-opacity', 'Opacity of glass digits', 25, 100, 'Percent; more where they could not be read');
     const size = new Adw.SpinRow({
         title: 'Size', subtitle: 'Percent', adjustment: new Gtk.Adjustment({lower: 70, upper: 130, step_increment: 5}),
         value: settings.get_double('clock-size') * 100,
@@ -92,6 +116,20 @@ export function fillLock(page, settings) {
         }
     }).catch(() => {});
 
+    const picture = new Adw.PreferencesGroup({title: 'Wallpaper and notes'});
+    page.add(picture);
+    choice(picture, 'wallpaper-motion', 'Motion', {off: 'Still', pointer: 'Follows the pointer', cinematic: 'Follows and drifts'},
+        'Depth needs the Depth module and its model. Still when animations are off.');
+    for (const [name, title, subtitle] of [['battery', 'Battery', ''], ['devices', 'Device batteries', 'Mouse, keyboard, headphones'],
+        ['weather', 'Weather', 'The last one GNOME fetched; no place name']]) {
+        const row = new Adw.SwitchRow({title, subtitle, active: settings.get_strv('widgets').includes(name)});
+        row.connect('notify::active', () => {
+            const others = settings.get_strv('widgets').filter(n => n !== name);
+            settings.set_strv('widgets', row.active ? [...others, name] : others);
+        });
+        picture.add(row);
+    }
+
     const media = new Adw.PreferencesGroup({title: 'Media'});
     page.add(media);
     const controls = new Adw.SwitchRow({title: 'Controls', subtitle: 'Previous, play and next for the running player'});
@@ -103,4 +141,11 @@ export function fillLock(page, settings) {
     settings.bind('show-media-title', title, 'active', Gio.SettingsBindFlags.DEFAULT);
     settings.bind('show-media', title, 'sensitive', Gio.SettingsBindFlags.GET);
     media.add(title);
+    for (const [key, name, subtitle] of [['media-art', 'Cover', 'Press it on the lock screen for the large view'],
+        ['media-art-online', 'Fetch covers from the web', 'For players that only name an https address, such as Spotify']]) {
+        const row = new Adw.SwitchRow({title: name, subtitle});
+        settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+        settings.bind('show-media-title', row, 'sensitive', Gio.SettingsBindFlags.GET);
+        media.add(row);
+    }
 }

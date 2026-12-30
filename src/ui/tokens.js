@@ -2,6 +2,8 @@
 // The look of Spaces as numbers, and the stylesheet made from them. No Shell imports, so it runs under plain gjs.
 // St has no CSS variables, so colours that depend on the accent or appearance are written out here.
 
+import {DEFAULTS, LIMIT} from './material.js';
+
 export const RADIUS = {s: 8, m: 12, l: 18, xl: 26};
 export const SPACE = {xs: 4, s: 8, m: 12, l: 16, xl: 24};
 
@@ -34,13 +36,13 @@ export function legible(color, surface, ratio = 3) {
     return result.map(Math.round);
 }
 
-// What the backdrop (backdrop.js) does to the picture behind a surface: contrast is squeezed into the
+// What the frosted fallback (backdrop.js) does to the picture behind a surface: contrast is squeezed into the
 // 70 % nearest the surface's own brightness, so white paper under dark glass stays readable at any opacity.
 export const GLASS = {range: 0.7, saturation: 1.5};
 
 // opacity: how solid surfaces are, 0.5 to 1. High contrast ignores it.
 // blur: whether a backdrop is there. Without one surfaces are more solid, because sharp shapes disturb reading more.
-export function tokens({dark = true, highContrast = false, accent = '#3584e4', opacity = 0.8, blur = false} = {}) {
+export function tokens({dark = true, highContrast = false, accent = '#3584e4', opacity = 0.8, blur = false, material = DEFAULTS} = {}) {
     const base = dark ? [22, 25, 30] : [247, 248, 250];
     const ink = highContrast ? dark ? [255, 255, 255] : [0, 0, 0] : dark ? [244, 246, 248] : [20, 23, 27];
     const wanted = highContrast ? 1 : Math.min(Math.max(opacity, 0.5), 1);
@@ -48,13 +50,14 @@ export function tokens({dark = true, highContrast = false, accent = '#3584e4', o
     const glass = blur && wanted < 1;
     // the surface at its worst: over a wallpaper of the opposite brightness
     const range = glass ? GLASS.range : 1;
-    const worst = over(base, alpha, Array(3).fill(255 * (dark ? range : 1 - range)));
+    const optical = glass && material.optical && !highContrast;
+    const worst = optical ? LIMIT[dark ? 'dark' : 'light'] : over(base, alpha, Array(3).fill(255 * (dark ? range : 1 - range)));
     const lume = legible(parseColor(accent), worst);
     let soft = 0.86;
     while (soft < 1 && contrast(over(ink, soft, worst), worst) < 4.5)
         soft = Math.min(soft + 0.02, 1);
     return {
-        dark, highContrast, base, ink, alpha, worst, accent: lume, blur: glass,
+        dark, highContrast, base, ink, alpha, worst, accent: lume, blur: glass, optical, material,
         accentHover: over(ink, 0.12, lume),
         // one of these two always reaches 4.5:1; a softer black would not
         onAccent: contrast([255, 255, 255], lume) >= contrast([0, 0, 0], lume) ? [255, 255, 255] : [0, 0, 0],
@@ -73,6 +76,9 @@ export function tokens({dark = true, highContrast = false, accent = '#3584e4', o
     };
 }
 
+// a surface with optical glass behind it: the shader paints tint, edge and shadow
+export const CLEAR = 'background-color: transparent; border-color: transparent; box-shadow: none;';
+
 export function stylesheet(t) {
     const accent = rgba(t.accent, 1);
     const edge = t.highContrast ? t.hairline : 'transparent';
@@ -81,6 +87,7 @@ export function stylesheet(t) {
 .sp-surface { background-color: ${t.surface}; border: 1px solid ${t.hairline}; border-radius: ${RADIUS.l}px; color: ${t.text}; box-shadow: ${elevation(8, 28)}; }
 .sp-surface-raised { background-color: ${t.surface}; border: 1px solid ${t.hairline}; border-radius: ${RADIUS.xl}px; color: ${t.text}; box-shadow: ${elevation(18, 60, 1.2)}; }
 .sp-surface-low { background-color: ${t.solid}; border: 1px solid ${t.hairline}; border-radius: ${RADIUS.m}px; color: ${t.text}; box-shadow: ${elevation(2, 8, 0.8)}; }
+${t.optical ? `.sp-surface.sp-glassed, .sp-surface-raised.sp-glassed, .sp-surface-low.sp-glassed { ${CLEAR} }` : ''}
 .sp-title { font-weight: 700; font-size: 1.15em; color: ${t.text}; }
 .sp-text { color: ${t.text}; }
 .sp-soft { color: ${t.textSoft}; }

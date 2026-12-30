@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Media (I4): a card in quick settings with one row per running MPRIS player. GNOME's own MprisPlayer does the talking
-// to the players; only the card is ours. Everything a player sends is plain text, never markup, and only pictures
-// on disk are shown.
+// to the players; only the card is ours. Everything a player sends is plain text, never markup; pictures are taken
+// from disk or by https (logic.js).
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';

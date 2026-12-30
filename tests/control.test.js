@@ -58,5 +58,6 @@ check('none active starts at the first', nextDevice([{}, {}]) === 0);
 
 // artwork
 check('files are shown', artFile('file:///home/x/a.png') === 'file:///home/x/a.png');
-check('network addresses are not', artFile('https://example.org/a.png') === null && artFile('http://x/y') === null);
+check('https covers are shown, as GNOME shows them', artFile('https://example.org/a.png') === 'https://example.org/a.png');
+check('other network addresses are not', artFile('http://x/y') === null && artFile('ftp://x/y') === null);
 check('odd values are not', artFile(undefined) === null && artFile(5) === null && artFile('file:/x') === null && artFile('file:///' + 'a'.repeat(5000)) === null);

@@ -65,7 +65,7 @@ export class Dock {
 drawn by `spaces-lock@antimatter-labs`, which GNOME runs in `unlock-dialog` mode only. The separation is enforced by
 GNOME rather than by our own checks: no launcher, search, clipboard or window preview can be reached from a locked
 screen because that code is not enabled. It gets copies of the few files it shares (`package.sh`: `ui/tokens.js`,
-`ui/motion.js`, `modules/depth/backdrop.js` and `paths.js`, `prefs/lock.js`), since the main extension is off then.
+`ui/material.js`, `ui/lens.js`, `ui/motion.js`, `modules/depth/backdrop.js` and `paths.js`, `prefs/lock.js`), since the main extension is off then.
 Every callback runs through `lock/guard.js`: the first error, anywhere, takes all of ours away and GNOME's lock screen is
 left. See [SECURITY.md](SECURITY.md).
 
@@ -73,11 +73,11 @@ left. See [SECURITY.md](SECURITY.md).
 
 - **Theme** (`ui/theme.js`): writes and loads a stylesheet generated from `ui/tokens.js`. Follows light/dark, high
   contrast, accent and opacity. Modules use the `sp-*` classes and listen to `changed` only if they draw by hand.
-  - `theme.backdrop(actor)` blurs what is behind a surface. Call it once for every floating surface; it does nothing
+  - `theme.backdrop(actor, source?)` puts glass (DESIGN.md) behind a surface. Call it once for every floating surface; it does nothing
     while Glass or its blur is off and goes with the actor. The actor's parent must not line its children up: no
     `St.BoxLayout`; an `St.Bin` is fine. It shows windows and wallpaper only, not other Shell surfaces below.
   - `theme.variant({dark: true})` gives the tokens for something that is always dark, like the overview.
-  - `theme.accent`, `theme.blur`: set by Glass only.
+  - `theme.accent`, `theme.blur`, `theme.material`: set by Glass only.
 - **Session** (`session.js`): `profiles()` (cheap, for menus), `current`, `save(id?, name?)`, `restore(id?)`, `retry()`,
   `stop()`, `running`, `entries`, `watch(changed)`, `rename`, `duplicate`, `remove`, `setLogin`, `exportTo`, `importFrom`.
   `addPart(name, {save(windows), restore(data, windows)})` / `removePart(name)` keep a module's own data in every

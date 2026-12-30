@@ -5,5 +5,6 @@
   "shell-version": ["46"],
   "session-modes": ["unlock-dialog"],
   "settings-schema": "org.gnome.shell.extensions.spaces-lock",
+  "url": "https://github.com/srijan-2/linuxflow",
   "version-name": "0.2.0"
 }

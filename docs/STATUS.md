@@ -22,6 +22,7 @@ Nothing here is verified on real hardware or in the real session unless the Evid
 | Performance | main | measured, see [PERFORMANCE.md](PERFORMANCE.md) |
 | Installer for two extensions, README, package | main | done |
 | Whole suite on the final code (2026-12-30) | main | 63 parts and the speed test passed; four of the parts at the second try, after faults in the tests were corrected (commit 8a72094) |
+| Optical glass (E7) | main, not committed | implemented; suite run on 2026-12-30: all parts passed, the last (`widgets`, `GLASS=1`) only when run again alone. Its check "it is drawn (every 2 s)" can see no paint on a quiet machine, also on commit 1345c34 |
 | Next | the user | install, then [checklist.md](checklist.md): nothing of 0.2.0 has run in the real session |
 
 72 rows below are verified, 6 partial (C4, F8, I4, I7, J2, J6), 6 experimental (Monitors), none blocked.
@@ -90,6 +91,7 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | D8 lock: media | verified | `lock/media.js` | nested with fake players, also 200 new titles a second and 300 players | paused players are shown too; a real player open |
 | D9 lock: continuity | verified | `lock/picture.js` | nested, filmed | unlocking without the prompt shows GNOME's blurred clock for a moment |
 | D10 lock security | verified | `lock/{extension,guard}.js` | reviewed, see SECURITY.md; nested: prompt and whole screen without a differing pixel, 30 locks in a row, errors at start, in callbacks and in `disable()` each leave GNOME's lock screen, damaged picture files a plain clock, wrong and right password against a stand-in for GDM | real password, fingerprint, suspend open |
+| D11 lock: glass clock, large media view, notes, parallax | partial | `lock/{glass,immersive,art,status,face}.js` | nested `lock-immersive.js` at 1080p, pictures looked at; reviewed for security, rendering and looks | no animated artwork: MPRIS names none; real player, real photos, scale 2, two monitors, touch, a real screen untested |
 
 ### E · Glass
 
@@ -101,6 +103,7 @@ otherwise; it is not independence. How, and what else was tried: [monitors-findi
 | E4 wallpaper accent | verified | `modules/glass/{colors,wallpaper}.js` | nested and `glass.test.js` | 80 MB limit and separate light/dark pictures untested |
 | E5 large text, small screen | verified | | nested 1.5 text at 1280x720 | dark only |
 | E6 consistent components | verified | `ui/tokens.js` | nested, component sheet looked at in three variants | |
+| E7 optical glass | partial | `ui/{material,lens,backdrop}.js` `lock/glass.js` | nested `material.js` `material-perf.js`, five wallpapers, dark and light; numbers in [PERFORMANCE.md](PERFORMANCE.md) | none in GNOME's overview (flat grey behind), on dialogs or desktop widgets; dock glass stretches while icons magnify; a shader that does not compile raises no error in JavaScript; real screen, scale 2, two monitors, the power saver switch untested |
 
 ### F · Dock
 

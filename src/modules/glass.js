@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // One look for GNOME's own surfaces, blur for everybody's, a panel that steps back, and an accent from the wallpaper.
+import Gio from 'gi://Gio';
+
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BoxPointer} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {SwitcherPopup} from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
+import {DEFAULTS} from '../ui/material.js';
 import {asset, Sheet} from '../ui/theme.js';
 import {toHex, tokens} from '../ui/tokens.js';
 import {panelInk, pickAccent} from './glass/colors.js';
@@ -22,11 +25,15 @@ export class Glass {
         this._settings = this._getSettings('glass');
         this._settings.connectObject('changed', () => this._apply(), this);
         this._theme.connectObject('changed', () => this._restyle(), this);
+        // in power saver the glass falls back to the plain frosted one, which samples once where it samples three times
+        this._power = Gio.PowerProfileMonitor.dup_default();
+        this._power.connectObject('notify::power-saver-enabled', () => this._apply(), this);
         this._apply();
     }
 
     disable() {
         this._settings?.disconnectObject(this);
+        this._power?.disconnectObject(this);
         this._theme.disconnectObject(this);
         this._wallpaper?.destroy();
         this._panel?.destroy();
@@ -34,7 +41,8 @@ export class Glass {
         this._sheet?.destroy();
         this._theme.blur = false;
         this._theme.accent = null;
-        this._settings = this._wallpaper = this._panel = this._sheet = this._picture = this._css = null;
+        this._theme.material = DEFAULTS;
+        this._power = this._settings = this._wallpaper = this._panel = this._sheet = this._picture = this._css = null;
     }
 
     _on(key) {
@@ -61,6 +69,13 @@ export class Glass {
             this._wallpaper = this._picture = null;
         }
 
+        this._theme.material = {
+            optical: this._on('optical') && !this._power.power_saver_enabled,
+            intensity: this._settings.get_double('intensity'),
+            refraction: this._settings.get_double('refraction'),
+            highlights: this._settings.get_double('highlights'),
+            frost: this._settings.get_int('frost'),
+        };
         this._theme.blur = this._on('blur');
         if (this._on('blur') && this._on('surfaces'))
             this._blurNative();

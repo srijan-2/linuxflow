@@ -19,8 +19,9 @@ const DIM = 0.45; // brightness of the wallpaper behind the cards
 const PADDING = 8, GAP = 16, MARGIN = 24, MIN_WIDTH = 150, MAX_SCALE = 0.8;
 
 export class AppOverview {
-    constructor(workspaces) {
+    constructor(workspaces, theme) {
         this._workspaces = workspaces;
+        this._theme = theme;
         this._tiles = []; // {window, preview, layout, card, button, title}, by workspace
     }
 
@@ -141,6 +142,7 @@ export class AppOverview {
         this._status = new St.Label({style_class: 'sp-soft', y_align: Clutter.ActorAlign.CENTER});
         this._header.add_child(this._status);
         this._actor.add_child(this._header);
+        this._theme?.backdrop(this._header, wallpaper);
 
         // like GNOME's workspace animation: over the windows, under the panel and dock
         Main.layoutManager.uiGroup.insert_child_above(this._actor, global.window_group);

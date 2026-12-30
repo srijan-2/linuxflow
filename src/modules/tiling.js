@@ -32,7 +32,7 @@ export class Tiling {
     enable() {
         const {session, theme} = this._context;
         const settings = this._settings = this._context.settings('tiling');
-        this._toast = new Toast();
+        this._toast = new Toast(theme);
         this._tiles = new Tiles(settings, session, () => {
             this._edges?.update();
             this._chooser?.refresh();

@@ -187,6 +187,15 @@ export async function run() {
         await shot(`lock-style-${style}-${format}-${tag}`);
         await unlock();
     }
+    settings.set_string('clock-style', 'light');
+    desktop.set_boolean('clock-show-seconds', true);
+    await lock();
+    await ready();
+    check('seconds are part of the clock, not of the date', /^\d+:\d\d:\d\d$/.test(face()._rows[0].text) && !face()._date.includes(':'),
+        `${face()._rows[0].text} / ${face()._date}`);
+    await shot(`lock-style-seconds-${tag}`);
+    await unlock();
+    desktop.reset('clock-show-seconds');
     for (const key of ['clock-style', 'clock-size'])
         settings.reset(key);
     desktop.reset('clock-format');

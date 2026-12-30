@@ -2,13 +2,30 @@
 
 ## Character
 
-**Smoked glass with one light in it.** Surfaces are calm, dark (or pale) and slightly translucent, with a hairline edge.
+**Smoked glass with one light in it.** Surfaces are calm, dark (or pale) slabs of glass: flat in the middle, rounded
+at the rim.
 Colour is scarce: the accent marks what is active, and nothing else. The recurring mark is the **lume**, a short bar of
 accent light under or beside the active thing. It began as the bar under the active workspace card and means the same
 everywhere: *you are here*.
 
 Original by construction: no copied layouts, icons, fonts or assets. Icons are the system's symbolic icons, type is the
 system font.
+
+## The material (`src/ui/material.js`, `lens.js`, `backdrop.js`)
+
+A copy of the windows and wallpaper behind a surface, blurred a little (`Shell.BlurEffect`), then one fragment shader:
+
+- the rim bends it: it shows what lies just outside, pressed together, red a little more than blue;
+- one light from above and to the left: a lip that catches it, a fainter one where it leaves, shade inside, a shadow;
+- tint from the appearance and from what is underneath;
+- adaptive transparency: brightness past a knee is pressed into what is left up to `LIMIT`, per pixel. Text and accents
+  are chosen against that grey, so they hold over any wallpaper. The price: dark glass over white, and light glass over
+  black, look nearly solid;
+- thin, regular, thick by the surface's class; more light under the pointer or with the keyboard in it, less while pressed.
+
+It sees windows and wallpaper only, never other Shell surfaces or GNOME's overview. On the lock screen it sees our own
+copy of the picture (`lock/glass.js`). Frosted glass (more blur, painted surface) is the fallback: the setting
+`optical` off, or power saver. High contrast and blur off have no glass at all.
 
 ## Tokens (`src/ui/tokens.js`)
 

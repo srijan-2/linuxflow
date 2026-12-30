@@ -90,9 +90,11 @@ const impl = {
     },
     GetSubsearchResultSetAsync(args, invocation) { invocation.return_value(new GLib.Variant('(as)', [[]])); },
     GetResultMetasAsync([ids], invocation) {
-        invocation.return_value(new GLib.Variant('(aa{sv})', [ids.map(id => ({
+        // the second result has no icon, as those of Clocks and Characters
+        invocation.return_value(new GLib.Variant('(aa{sv})', [ids.map(id => Object.assign({
             id: new GLib.Variant('s', id), name: new GLib.Variant('s', 'Found ' + id),
-            description: new GLib.Variant('s', '/home/test/' + id), gicon: new GLib.Variant('s', 'folder-symbolic')}))]));
+            description: new GLib.Variant('s', '/home/test/' + id)},
+        id.endsWith('-2') ? {} : {gicon: new GLib.Variant('s', 'folder-symbolic')}))]));
     },
     ActivateResult(id, terms) { note('activate ' + id); },
     LaunchSearch() {},

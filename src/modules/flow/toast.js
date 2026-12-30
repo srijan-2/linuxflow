@@ -12,6 +12,10 @@ import {CURVE, TIME} from '../../ui/motion.js';
 const STAY = 1800; // ms
 
 export class Toast {
+    constructor(theme) {
+        this._theme = theme;
+    }
+
     show(icon, text) {
         this.destroy();
         this._box = new St.BoxLayout({
@@ -20,6 +24,7 @@ export class Toast {
         this._box.add_child(new St.Icon({icon_name: icon, icon_size: 16, y_align: Clutter.ActorAlign.CENTER}));
         this._box.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
         Main.uiGroup.add_child(this._box);
+        this._theme.backdrop(this._box); // goes with the box
 
         const area = Main.layoutManager.getWorkAreaForMonitor(global.display.get_current_monitor());
         const [, , width, height] = this._box.get_preferred_size();

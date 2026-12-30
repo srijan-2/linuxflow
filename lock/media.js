@@ -3,6 +3,7 @@
 // shows none on the lock screen. Titles come from any app, so they are only ever shown as plain, shortened text.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -13,6 +14,9 @@ const MAX_PLAYERS = 16; // any program can take as many names as it likes, and e
 
 Gio._promisify(Gio.DBusProxy, 'new', 'new_finish');
 Gio._promisify(Gio.DBusConnection.prototype, 'call', 'call_finish');
+
+const LOOPS = ['None', 'Playlist', 'Track'];
+const number = value => Number.isFinite(value) && value > 0 ? value : 0;
 
 const plain = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT) : '';
 
@@ -42,7 +46,8 @@ export class Media {
         })();
     }
 
-    // {playing, title, artist, previous, next} of the player to control, or null
+    // {playing, title, artist, previous, next, art, length (s), shuffle, loop, volume} of the player to control, or
+    // null. shuffle, loop and volume are null where the player has none.
     get now() {
         const all = [...this._players.values()].reverse();
         const player = all.find(p => this._get(p, 'PlaybackStatus') === 'Playing') ??
@@ -58,7 +63,50 @@ export class Media {
             artist: Array.isArray(artists) ? plain(artists.filter(a => typeof a === 'string').join(', ')) : '',
             previous: this._get(player, 'CanGoPrevious') === true,
             next: this._get(player, 'CanGoNext') === true,
+            art: this._art(data['mpris:artUrl']?.deepUnpack?.()),
+            length: number(Number(data['mpris:length']?.deepUnpack?.())) / 1e6,
+            shuffle: typeof this._get(player, 'Shuffle') === 'boolean' ? this._get(player, 'Shuffle') : null,
+            loop: LOOPS.includes(this._get(player, 'LoopStatus')) ? this._get(player, 'LoopStatus') : null,
+            volume: typeof this._get(player, 'Volume') === 'number' ? Math.min(1, number(this._get(player, 'Volume'))) : null,
         };
+    }
+
+    _art(url) {
+        return typeof url === 'string' && url.length < 4096 ? url : '';
+    }
+
+    // Seconds into the track, or null. Players do not announce it, it has to be asked for.
+    async position() {
+        const name = this._player?.g_name;
+        if (!name)
+            return null;
+        try {
+            const reply = await Gio.DBus.session.call(name, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties', 'Get',
+                new GLib.Variant('(ss)', [`${PREFIX}.Player`, 'Position']), null, Gio.DBusCallFlags.NO_AUTO_START, 1000,
+                this._guard.cancellable);
+            return number(Number(reply.recursiveUnpack()[0])) / 1e6;
+        } catch {
+            return null; // many players have none
+        }
+    }
+
+    toggleShuffle() {
+        this._set('Shuffle', new GLib.Variant('b', !this._get(this._player, 'Shuffle')));
+    }
+
+    cycleLoop() {
+        const loop = LOOPS[(LOOPS.indexOf(this._get(this._player, 'LoopStatus')) + 1) % LOOPS.length];
+        this._set('LoopStatus', new GLib.Variant('s', loop));
+    }
+
+    set volume(value) {
+        this._set('Volume', new GLib.Variant('d', Math.min(1, Math.max(0, value))));
+    }
+
+    _set(property, value) {
+        this._player && Gio.DBus.session.call(this._player.g_name, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties',
+            'Set', new GLib.Variant('(ssv)', [`${PREFIX}.Player`, property, value]), null, Gio.DBusCallFlags.NO_AUTO_START, -1,
+            null, null);
     }
 
     // method: Previous, PlayPause or Next
@@ -67,7 +115,7 @@ export class Media {
     }
 
     _get(player, name) {
-        return player.get_cached_property(name)?.deepUnpack();
+        return player?.get_cached_property(name)?.deepUnpack();
     }
 
     async _add(name) {
@@ -104,16 +152,28 @@ export class Media {
 // What is seen of it. The buttons cannot take the keyboard focus: keys belong to GNOME's prompt, and the media keys of
 // the keyboard work on the lock screen anyway.
 export class Card {
-    constructor(guard, media, tokens, titles) {
+    // expand: called when the cover is pressed
+    constructor(guard, media, tokens, titles, expand) {
         this._titles = titles;
         this.actor = new St.BoxLayout({
-            vertical: true, visible: false, style: `background-color: ${tokens.surface}; border: 1px solid ${tokens.hairline};` +
-                'border-radius: 18px; padding: 12px; spacing: 8px;',
+            // under optical glass (glass.js) nothing is painted over it
+            vertical: true, visible: false, style: `background-color: ${tokens.optical ? 'transparent' : tokens.surface};` +
+                `border: 1px solid ${tokens.optical ? 'transparent' : tokens.hairline}; border-radius: 18px; padding: 12px; spacing: 8px;`,
         });
+        const head = new St.BoxLayout({style: 'spacing: 12px;'});
+        this.actor.add_child(head);
+        this._cover = new St.Button({
+            accessible_name: 'Show the cover large', can_focus: false,
+            child: new St.Icon({icon_name: 'audio-x-generic-symbolic', icon_size: 56, style: `color: ${tokens.textSoft};`}),
+        });
+        this._cover.connect('clicked', guard.wrap(expand));
+        head.add_child(this._cover);
+        const names = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        head.add_child(names);
         const line = style => {
-            const text = new St.Label({style: `text-align: center; ${style}`, x_align: Clutter.ActorAlign.CENTER});
+            const text = new St.Label({style, x_align: Clutter.ActorAlign.START});
             text.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            this.actor.add_child(text);
+            names.add_child(text);
             return text;
         };
         this._title = line(`font-weight: 700; font-size: 1.15em; color: ${tokens.text};`);
@@ -132,7 +192,19 @@ export class Card {
         });
     }
 
+    // the cover once it is loaded, or null
+    set art(art) {
+        if (art === this._shown)
+            return;
+        this._shown = art;
+        this._cover.child = art
+            ? new Clutter.Actor({content: art.content, width: this._side * art.width / Math.max(art.width, art.height),
+                height: this._side * art.height / Math.max(art.width, art.height)})
+            : new St.Icon({icon_name: 'audio-x-generic-symbolic', icon_size: 56});
+    }
+
     show(now, screen) {
+        this._side = Math.round(screen.height * 0.07);
         this.actor.visible = !!now;
         if (!now)
             return;
@@ -147,6 +219,6 @@ export class Card {
         this._play.icon_name = `media-playback-${now.playing ? 'pause' : 'start'}-symbolic`;
         this._play.accessible_name = now.playing ? 'Pause' : 'Play';
         this.actor.width = -1;
-        this.actor.width = Math.min(Math.max(this.actor.width, screen.height * 0.3), screen.height * 0.5, screen.width * 0.9);
+        this.actor.width = Math.min(Math.max(this.actor.width, screen.height * 0.38), screen.height * 0.5, screen.width * 0.9);
     }
 }

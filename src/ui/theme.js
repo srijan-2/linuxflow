@@ -9,6 +9,7 @@ import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Backdrop} from './backdrop.js';
+import {DEFAULTS} from './material.js';
 import {stylesheet, toHex, tokens} from './tokens.js';
 
 const DIR = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'spaces-theme']);
@@ -52,6 +53,7 @@ export class Theme extends Signals.EventEmitter {
         this._accent = null; // set by whoever knows better than GNOME's theme, e.g. from the wallpaper
         this._blur = false; // the Glass module turns it on
         this._backdrops = new Set();
+        this._material = DEFAULTS;
         this._sheet = new Sheet('theme');
         St.Settings.get().connectObject(
             'notify::color-scheme', () => this.update(),
@@ -96,11 +98,20 @@ export class Theme extends Signals.EventEmitter {
         this.update();
     }
 
+    // How the glass behaves (material.js DEFAULTS). Set by Glass only.
+    set material(values) {
+        if (JSON.stringify(values) === JSON.stringify(this._material))
+            return;
+        this._material = values;
+        this._css = null; // the stylesheet may stay the same, the shader's numbers do not
+        this.update();
+    }
+
     // Blurs what is behind a surface while it is on screen: theme.backdrop(actor), once. It follows the actor's size,
     // place, corner radius, opacity, translation and scale, is skipped when blur is off or in high contrast, and goes
-    // with the actor. The actor's parent must not line its children up (no St.BoxLayout). destroy() removes it earlier.
-    backdrop(actor) {
-        const backdrop = new Backdrop(actor, this);
+    // with the actor. source: see Backdrop. The actor's parent must not line its children up (no St.BoxLayout). destroy() removes it earlier.
+    backdrop(actor, source) {
+        const backdrop = new Backdrop(actor, this, source);
         this._backdrops.add(backdrop);
         return backdrop;
     }
@@ -125,6 +136,7 @@ export class Theme extends Signals.EventEmitter {
             opacity: this._settings.get_double('surface-opacity'),
             accent: /^#[0-9a-f]{6}$/i.test(fixed) ? fixed : this._accent ?? this._nativeAccent(),
             blur: this._blur,
+            material: this._material,
         };
         this.tokens = tokens(this._options);
         const css = `/* blur: ${this.tokens.blur} */\n${stylesheet(this.tokens)}`;

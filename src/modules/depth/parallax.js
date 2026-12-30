@@ -37,7 +37,10 @@ for (int i = 0; i < 8; i++) {
 z += step * clamp(gap / max(gap - before, 0.0001), 0.0, 1.0) * float(z < 1.0);
 cogl_color_out = texture2D(cogl_sampler0, (p + reach * (z - 0.5)) * frame.zw + frame.xy);`;
 
-export const ParallaxEffect = GObject.registerClass(
+// Both extensions load this file into the one Shell, and a type name can be taken once
+export const ParallaxEffect = GObject.registerClass({
+    GTypeName: import.meta.url.includes('spaces-lock@') ? 'SpacesLockParallaxEffect' : 'SpacesParallaxEffect',
+},
 class SpacesParallaxEffect extends Shell.GLSLEffect {
     _init() {
         super._init({enabled: false});

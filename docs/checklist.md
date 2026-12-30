@@ -26,6 +26,8 @@ Do the first block first. Turn on **one part at a time**, use it for a while, th
 
 - [ ] Motion: switching by touchpad and keyboard, minimise and restore, opening and closing windows look smooth
 - [ ] Glass: panel, menus and notifications are readable over your own wallpapers, in light and dark
+- [ ] Optical glass: the rim bends what is behind it, under the pointer it lights up, dragging a window under it is smooth
+- [ ] Lock screen: glass digits and player card; unlock works as before
 - [ ] Depth: `src/modules/depth/helper/setup.sh`, parallax with the pointer, nothing moves on battery
 - [ ] Battery life and fan with Glass and Depth on, compared with off
 

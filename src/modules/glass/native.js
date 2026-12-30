@@ -2,7 +2,7 @@
 // GNOME's own surfaces in the look of Spaces, as a stylesheet on top of GNOME's theme. No Shell imports.
 // St lets these rules win over every rule of the theme, whatever the selector, so a colour set here has to be set
 // for each state too. Sizes are left alone except where corners have to fit into each other.
-import {legible, RADIUS, rgba, SPACE} from '../../ui/tokens.js';
+import {CLEAR, legible, RADIUS, rgba, SPACE} from '../../ui/tokens.js';
 
 const FOCUS = t => `box-shadow: inset 0 0 0 2px ${rgba(t.accent, 1)} !important;`;
 const each = (list, state = '') => list.split(', ').map(s => s + state).join(', ');
@@ -179,6 +179,10 @@ ${pressable('.list-search-result, .grid-search-result, .search-provider-icon', o
 .list-search-result, .grid-search-result, .search-provider-icon { border-radius: 14px; }
 .list-search-result .list-search-result-description { color: ${o.textSoft}; }
 .search-statustext { color: ${o.textSoft}; }
+
+${t.optical ? `/* with optical glass behind them */
+${each('.popup-menu-content.sp-glassed, .candidate-popup-content.sp-glassed, .osd-window.sp-glassed, .resize-popup.sp-glassed, .workspace-switcher.sp-glassed, .switcher-list.sp-glassed')} { ${CLEAR} }
+${['', ':hover', ':focus', ':active'].map(s => `.notification-banner.sp-glassed${s}`).join(', ')} { ${CLEAR} }` : ''}
 
 /* GNOME's accent, where it marks the active thing */
 .workspace-thumbnail-indicator { border-color: ${rgba(o.accent, 1)}; }

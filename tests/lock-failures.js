@@ -77,7 +77,8 @@ export async function run() {
         const shown = await until(clockShown, 5000);
         // what of a cut off picture can be read is shown, by GNOME on the desktop too
         const flat = name.endsWith('cut off') || !dialog().get_first_child().get_next_sibling().get_children().some(function masked(actor) {
-            return actor.get_effects().length || actor.get_children().some(masked);
+            // the glass of the digits is an effect too; only the one that hides them behind the picture counts
+            return actor.get_effects().some(e => e.constructor.name.includes('Behind')) || actor.get_children().some(masked);
         });
         check(`${name}: a flat clock`, shown && flat && !guard().closed, `shown ${shown}, flat ${flat}, ${messages}`);
         if (name === 'picture cut off') {

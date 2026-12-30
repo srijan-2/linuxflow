@@ -9,6 +9,30 @@
       <default>true</default>
       <summary>Blur what is behind surfaces</summary>
     </key>
+    <key name="optical" type="b">
+      <default>true</default>
+      <summary>Glass that bends and lights what is behind it; off, it is only frosted</summary>
+    </key>
+    <key name="intensity" type="d">
+      <range min="0" max="1.5"/>
+      <default>1.0</default>
+      <summary>How strong the glass is, over refraction and highlights</summary>
+    </key>
+    <key name="refraction" type="d">
+      <range min="0" max="1.5"/>
+      <default>1.0</default>
+      <summary>How far the rim bends the picture</summary>
+    </key>
+    <key name="highlights" type="d">
+      <range min="0" max="1.5"/>
+      <default>1.0</default>
+      <summary>How bright the edges catch the light</summary>
+    </key>
+    <key name="frost" type="i">
+      <range min="0" max="48"/>
+      <default>14</default>
+      <summary>Blur of optical glass, px; 1 to 12 count as 13</summary>
+    </key>
     <key name="adaptive-panel" type="b">
       <default>true</default>
       <summary>Clear panel until a window reaches it</summary>

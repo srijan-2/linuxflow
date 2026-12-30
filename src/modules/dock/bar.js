@@ -77,6 +77,13 @@ export class Bar {
         });
         this._slider.add_child(this._shape);
         theme.backdrop(this._shape);
+        // optical glass is one piece: it is the shape, and the two painted halves stay away
+        // shortcut: while icons grow, the glass is stretched with the shape, corners included. Should that show, give the
+        // backdrop a length of its own instead of a scale
+        this._shape.connect('style-changed', () => {
+            const glassed = this._shape.has_style_class_name('sp-glassed');
+            this._ends.forEach(({window}) => (window.opacity = glassed ? 0 : 255));
+        });
         this._ends = [-1, 1].map(sign => {
             const window = new Clutter.Actor({clip_to_allocation: true});
             const piece = new St.Widget({style_class: 'sp-surface'});

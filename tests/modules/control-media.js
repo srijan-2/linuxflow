@@ -76,7 +76,7 @@ export async function run() {
     check('a picture on disk is the artwork', row().get_children()[0].child.get_first_child().gicon instanceof Gio.FileIcon);
 
     // text from outside: long, with markup, with newlines; and a picture from the network
-    one.set({title: '<b>Bold</b> & <i>long</i> ' + 'very long title '.repeat(40) + '\nsecond line', artist: '<span foreground="red">Artist</span>', art: 'https://example.org/a.png', status: 'Playing'});
+    one.set({title: '<b>Bold</b> & <i>long</i> ' + 'very long title '.repeat(40) + '\nsecond line', artist: '<span foreground="red">Artist</span>', art: 'http://example.org/a.png', status: 'Playing'});
     check('long text with markup arrives as plain text', await until(() => text()[1].startsWith('<b>Bold</b> & <i>long</i>'), 3000), text()[1]);
     check('no network artwork', row().get_children()[0].child.get_first_child().gicon === null);
     check('playing shows pause', await until(() => row().get_children()[2].accessible_name === 'Pause', 2000));

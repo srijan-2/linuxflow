@@ -100,7 +100,7 @@ export function nextDevice(devices) {
     return (devices.findIndex(d => d.active) + 1) % devices.length;
 }
 
-// Only pictures on disk. A network address would make the Shell fetch from the internet.
+// Pictures on disk, and https ones: Spotify names no other, and GNOME's own date menu fetches the same address anyway.
 export function artFile(url) {
-    return typeof url === 'string' && /^file:\/\/\//.test(url) && url.length < 4096 ? url : null;
+    return typeof url === 'string' && /^(file:\/\/\/|https:\/\/)/.test(url) && url.length < 4096 ? url : null;
 }

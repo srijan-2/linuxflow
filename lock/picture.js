@@ -29,7 +29,7 @@ function need(condition) {
 }
 
 // The file if it is a regular one of a sensible size, never a pipe or a device that could block
-async function regular(path, limit, cancellable, flags = Gio.FileQueryInfoFlags.NONE) {
+export async function regular(path, limit, cancellable, flags = Gio.FileQueryInfoFlags.NONE) {
     need(typeof path === 'string' && path.startsWith('/') && path.length < 4096);
     const file = Gio.File.new_for_path(path);
     const info = await file.query_info_async('standard::type,standard::size', flags, GLib.PRIORITY_DEFAULT, cancellable);
@@ -37,14 +37,14 @@ async function regular(path, limit, cancellable, flags = Gio.FileQueryInfoFlags.
     return file;
 }
 
-async function picture(path, cancellable, flags, side = Infinity) {
+export async function picture(path, cancellable, flags, side = Infinity) {
     const file = await regular(path, MAX_BYTES, cancellable, flags);
     const [format, width, height] = await GdkPixbuf.Pixbuf.get_file_info_async(path, cancellable);
     need(format && width * height <= MAX_PIXELS && Math.max(width, height) <= side);
     return file;
 }
 
-async function json(path, cancellable) {
+export async function json(path, cancellable) {
     const file = await regular(path, MAX_JSON, cancellable, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
     const [bytes] = await file.load_contents_async(cancellable);
     const data = JSON.parse(new TextDecoder().decode(bytes));
@@ -96,6 +96,18 @@ export class Pixels {
         this._offset = [screen.width - pixbuf.width * this._scale, screen.height - pixbuf.height * this._scale].map(v => v / 2);
     }
 
+    // the whole picture, for a shader
+    get texture() {
+        if (!this._texture) {
+            const image = new Clutter.Image();
+            const [width, height] = this._size;
+            image.set_bytes(this._bytes, this._channels === 4 ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
+                width, height, this._stride);
+            this._texture = image.get_texture();
+        }
+        return this._texture;
+    }
+
     // place of a part of the screen within the whole picture: [x, y, width, height], each 0..1
     share({x, y, width, height}) {
         const [w, h] = this._size.map(v => v * this._scale);
@@ -142,11 +154,14 @@ export async function small(look, screen, cancellable) {
     }
 }
 
+// Whether it is one the Depth module can have made
+export const depthFolder = folder => typeof folder === 'string' && folder.startsWith(`${DEPTH_CACHE}/`) &&
+    /^[0-9a-f]{8,64}$/.test(folder.slice(DEPTH_CACHE.length + 1));
+
 // What is in front in the picture: {texture, pixels}; only the alpha of both means anything. null without one.
 export async function foreground(folder, screen, cancellable) {
     try {
-        need(typeof folder === 'string' && folder.startsWith(`${DEPTH_CACHE}/`) &&
-            /^[0-9a-f]{8,64}$/.test(folder.slice(DEPTH_CACHE.length + 1)));
+        need(depthFolder(folder));
         const {size} = await json(`${folder}/meta.json`, cancellable);
         const file = await picture(`${folder}/foreground.png`, cancellable, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, MAX_SIDE);
         const stream = await file.read_async(GLib.PRIORITY_DEFAULT, cancellable);

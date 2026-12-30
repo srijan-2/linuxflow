@@ -11,7 +11,7 @@ mkdir -p "$out"
 
 # the lock screen extension cannot use the other one's files, because that one is off while the screen is locked
 cp -r "$here/lock" "$tmp/lock"
-for file in ui/tokens.js ui/motion.js modules/depth/backdrop.js modules/depth/paths.js prefs/lock.js; do
+for file in ui/tokens.js ui/material.js ui/lens.js ui/motion.js modules/depth/backdrop.js modules/depth/paths.js modules/depth/parallax.js prefs/lock.js; do
   mkdir -p "$tmp/lock/$(dirname "$file")" && cp "$here/src/$file" "$tmp/lock/$file"
 done
 

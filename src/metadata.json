@@ -1,8 +1,9 @@
 {
   "uuid": "spaces@antimatter-labs",
   "name": "Spaces",
-  "description": "Named, persistent workspaces for GNOME Shell",
+  "description": "Named, persistent workspaces for GNOME Shell. The optional command palette can keep a clipboard history: it is off by default, stays in memory and is forgotten at every screen lock.",
   "shell-version": ["46"],
   "settings-schema": "org.gnome.shell.extensions.spaces",
+  "url": "https://github.com/srijan-2/linuxflow",
   "version-name": "0.2.0"
 }

@@ -16,7 +16,7 @@ export function fill(page, settings, window, main) {
     toggle(look, 'blur', 'Blur', 'Softens what is behind surfaces. Off, they become more solid instead');
     toggle(look, 'adaptive-panel', 'Clear panel', 'See-through over the wallpaper, solid when a window reaches it');
 
-    const opacity = new Adw.ActionRow({title: 'Opacity', subtitle: 'How solid surfaces are'});
+    const opacity = new Adw.ActionRow({title: 'Opacity', subtitle: 'How solid or tinted surfaces are'});
     const scale = new Gtk.Scale({
         adjustment: new Gtk.Adjustment({lower: 0.5, upper: 1, step_increment: 0.05, page_increment: 0.1}),
         digits: 2, width_request: 200, valign: Gtk.Align.CENTER, hexpand: false,
@@ -25,6 +25,23 @@ export function fill(page, settings, window, main) {
     opacity.add_suffix(scale);
     opacity.activatable_widget = scale;
     look.add(opacity);
+
+    const material = new Adw.PreferencesGroup({title: 'Material', description: 'Power saver switches to the frosted glass'});
+    page.add(material);
+    toggle(material, 'optical', 'Optical glass', 'Bends and lights what is behind it. Off, it is only frosted');
+    for (const [key, title, upper, step] of [['intensity', 'Intensity', 1.5, 0.05], ['refraction', 'Refraction', 1.5, 0.05],
+        ['highlights', 'Edge highlights', 1.5, 0.05], ['frost', 'Blur', 48, 1]]) {
+        const row = new Adw.ActionRow({title});
+        const slider = new Gtk.Scale({
+            adjustment: new Gtk.Adjustment({lower: 0, upper, step_increment: step, page_increment: step * 2}),
+            digits: step < 1 ? 2 : 0, width_request: 200, valign: Gtk.Align.CENTER, hexpand: false,
+        });
+        settings.bind(key, slider.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        settings.bind('optical', row, 'sensitive', Gio.SettingsBindFlags.GET);
+        row.add_suffix(slider);
+        row.activatable_widget = slider;
+        material.add(row);
+    }
 
     const colour = new Adw.PreferencesGroup({title: 'Accent', description: 'The one light that marks what is active'});
     page.add(colour);

@@ -16,7 +16,7 @@ const check = (name, ok, got = '') => {
 const root = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
 const temporary = Gio.File.new_for_path(GLib.dir_make_tmp('spaces-lock-XXXXXX'));
 temporary.get_child('ui').make_directory(null);
-for (const [from, to] of [['lock/readable.js', 'readable.js'], ['src/ui/tokens.js', 'ui/tokens.js']])
+for (const [from, to] of [['lock/readable.js', 'readable.js'], ['src/ui/tokens.js', 'ui/tokens.js'], ['src/ui/material.js', 'ui/material.js']])
     root.resolve_relative_path(from).copy(temporary.resolve_relative_path(to), Gio.FileCopyFlags.NONE, null, null);
 const {legible, parts, patch, standing} = await import(temporary.get_child('readable.js').get_uri());
 
@@ -60,6 +60,7 @@ check('24 hours', read('09\u200e∶41') === '09|41|', read('09\u200e∶41'));
 check('12 hours', read(' 9∶41 PM') === '9|41|PM', read(' 9∶41 PM'));
 check('half of the day first', read('오후 3:05') === '3|05|오후', read('오후 3:05'));
 check('Arabic digits', read('٠٩∶٤١') === '٠٩|٤١|');
+check('seconds stay with the time', read('10∶59∶32') === '10|59:32|' && read(' 9∶41∶05 PM') === '9|41:05|PM', read('10∶59∶32'));
 check('not a time', parts('--') === null);
 
 // --- the rules of docs/SECURITY.md that the source itself can show ---

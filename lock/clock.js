@@ -13,8 +13,8 @@ const TNUM = 'font-features "tnum=1"'; // digits of one width, so nothing moves 
 // fonts: one per line of the clock, always the system's own family; size: of the font against the screen;
 // top: where the digits begin; gap: between lines and to the date, all shares of the screen
 export const STYLES = {
-    light: {fonts: ['Light'], size: 0.25, top: 0.12, gap: 0.045},
-    bold: {fonts: ['Ultra-Bold'], size: 0.22, top: 0.125, gap: 0.045},
+    light: {fonts: ['Light'], size: 0.29, top: 0.11, gap: 0.045},
+    bold: {fonts: ['Bold'], size: 0.27, top: 0.11, gap: 0.045},
     stacked: {fonts: ['Condensed Ultra-Bold', 'Condensed Light'], size: 0.25, top: 0.1, gap: 0.035},
 };
 
@@ -26,9 +26,12 @@ export function label(text, font, pixels, [red, green, blue] = [0, 0, 0]) {
     description.set_absolute_size(Math.round(pixels) * Pango.SCALE);
     const actor = new Clutter.Text({text, font_description: description, color: new Clutter.Color({red, green, blue, alpha: 255})});
     // fonts put the colon on the line for small letters; between digits it belongs higher
-    const colon = bytes(text.split(':')[0]);
     const raise = Math.round(0.08 * pixels * Pango.SCALE);
-    actor.set_attributes(Pango.AttrList.from_string(`0 -1 ${TNUM}${text.includes(':') ? `, ${colon} ${colon + 1} rise ${raise}` : ''}`));
+    const colons = [...text.matchAll(/:/g)].map(({index}) => {
+        const at = bytes(text.slice(0, index));
+        return `, ${at} ${at + 1} rise ${raise}`;
+    });
+    actor.set_attributes(Pango.AttrList.from_string(`0 -1 ${TNUM}${colons.join('')}`));
     return actor;
 }
 
@@ -38,7 +41,7 @@ export function digits(actor) {
     const [ink] = layout.get_pixel_extents();
     return [...actor.text].map((_, i, all) => {
         const place = layout.index_to_pos(bytes(all.slice(0, i).join('')));
-        return {x: place.x / Pango.SCALE, width: place.width / Pango.SCALE, y: ink.y, height: ink.height};
+        return {colon: _ === ':', x: place.x / Pango.SCALE, width: place.width / Pango.SCALE, y: ink.y, height: ink.height};
     });
 }
 
@@ -59,6 +62,11 @@ class SpacesLockBehindEffect extends Shell.GLSLEffect {
         this._texture = texture;
         this._part = part;
         this._broken = broken;
+    }
+
+    set part(part) {
+        this._part = part;
+        this.queue_repaint();
     }
 
     vfunc_build_pipeline() {

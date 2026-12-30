@@ -7,7 +7,8 @@ const mostly = 0.95; // of the pixels behind the text have at least the wanted c
 
 // Ink for text on these pixels, and how strong a shade behind it has to be (0 = none).
 // pixels: [[r, g, b], ...], or null for a picture nobody could look at. ink: given if it is not ours to choose.
-export function legible(pixels, {ink = null, ratio = 4.5, highContrast = false} = {}) {
+// body: how much of the ink there is, for glass that lets the picture through; raised if the shade alone would be heavy.
+export function legible(pixels, {ink = null, ratio = 4.5, highContrast = false, body = 1} = {}) {
     const sorted = [...pixels?.length ? pixels : [[0, 0, 0], [255, 255, 255]]].sort((a, b) => luma(a) - luma(b));
     const at = share => sorted[Math.round(share * (sorted.length - 1))];
     const goal = highContrast ? Math.max(ratio, 7) : ratio;
@@ -15,10 +16,18 @@ export function legible(pixels, {ink = null, ratio = 4.5, highContrast = false} 
         const own = tokens({dark: isLight, highContrast});
         const color = ink ?? own.ink;
         const worst = at(isLight ? mostly : 1 - mostly);
-        let strength = 0;
-        while (strength < 0.95 && contrast(color, over(own.base, strength, worst)) < goal)
+        let strength = 0, solid = body;
+        const short = () => {
+            const behind = over(own.base, strength, worst);
+            return contrast(over(color, solid, behind), behind) < goal;
+        };
+        while (strength < 0.3 && short())
             strength += 0.05;
-        return {ink: color, shade: own.base, strength: Math.min(strength, 0.95)};
+        while (solid < 1 && short())
+            solid = Math.min(1, solid + 0.05);
+        while (strength < 0.95 && short())
+            strength += 0.05;
+        return {ink: color, shade: own.base, strength: Math.min(strength, 0.95), body: solid};
     });
     if (ink)
         return luma(ink) > 127 ? light : dark;
@@ -34,7 +43,7 @@ export function standing(digits, hidden, shifts) {
     for (const shift of shifts) {
         const moved = digits.map(box => ({...box, y: box.y + shift}));
         const shares = moved.map(hidden);
-        if (shares.some(share => share > 1 / 3) || moved.some(box => hidden({...box, height: box.height / 2}) > 1 / 6))
+        if (shares.some((share, i) => share > (moved[i].colon ? 0.1 : 1 / 3)) || moved.some(box => hidden({...box, height: box.height / 2}) > 1 / 6))
             continue;
         const all = shares.reduce((sum, share) => sum + share, 0) / shares.length;
         if (best === null || all > most + 0.02)
@@ -67,6 +76,8 @@ export function patch(width, height, across, along, [r, g, b], strength) {
 // half is AM, PM or what the language has for it. null if there are no two numbers in it.
 export function parts(clock) {
     const text = clock.replace(/\p{Cf}/gu, ''); // invisible direction marks
-    const [time, hours, minutes] = /(\p{Nd}+)\P{Nd}+(\p{Nd}+)/u.exec(text) ?? [];
-    return time ? {hours, minutes, half: text.replace(time, '').trim()} : null;
+    // seconds, when the user has them on, belong to the minutes: left over they would end up beside the date
+    const [time, hours, minutes] = /(\p{Nd}+)\P{Nd}+(\p{Nd}+(?:[:∶.]\p{Nd}+)?)/u.exec(text) ?? [];
+    // one colon for both: lines() joins with the plain one
+    return time ? {hours, minutes: minutes.replace('∶', ':'), half: text.replace(time, '').trim()} : null;
 }
